@@ -162,6 +162,47 @@
    ]
   }
  ],
+ "id_bilingual_statement": [
+  {
+   "hash": "a909d65468f0",
+   "head": [
+    [
+     "Kas dan setara kas (Catatan 5) Kas yang dibatasi penggunaannya",
+     "13.762.690",
+     "14.810.829",
+     "Cash and cash equivalents (Note 5) Restricted cash"
+    ],
+    [
+     "- bagian lancar (Catatan 6) Piutang usaha - pihak berelasi",
+     "84.574",
+     "59.191",
+     "current portion (Note 6) - Trade receivables - related"
+    ],
+    [
+     "(Catatan 40a)",
+     "1.785.085",
+     "2.083.121",
+     "parties (Note 40a)"
+    ]
+   ],
+   "header": [
+    "",
+    "31 Desember 2025/ December 31, 2025",
+    "31 Desember 2024/ December 31, 2024",
+    ""
+   ],
+   "shape": [
+    20,
+    4
+   ],
+   "tail": [
+    "Persentase terhadap jumlah liabilitas",
+    "4,79%",
+    "5,36%",
+    "As a percentage of total liabilities"
+   ]
+  }
+ ],
  "lse_spread_cashflow": [
   {
    "hash": "bf3c02700932",
@@ -937,6 +978,52 @@
    ]
   }
  ],
+ "vinci_delta_group_header": [
+  {
+   "hash": "94939443d50d",
+   "head": [
+    [
+     "Concessions*",
+     "2,506",
+     "2,353",
+     "+6.5%",
+     "+7.2%"
+    ],
+    [
+     "o/w VINCI Airports",
+     "2,158",
+     "2,117",
+     "+1.9%",
+     "+5.6%"
+    ],
+    [
+     "o/w VINCI Highways",
+     "333",
+     "233",
+     "+43%",
+     "+13%"
+    ]
+   ],
+   "header": [
+    "in € millions",
+    "H1 2026",
+    "H1 2025",
+    "Δ 2026/2025 Actual",
+    "Like-for-like"
+   ],
+   "shape": [
+    13,
+    5
+   ],
+   "tail": [
+    "% of VINCI total revenue",
+    "59%",
+    "57%",
+    "",
+    ""
+   ]
+  }
+ ],
  "vinci_divisional_fy": [
   {
    "hash": "5d22ab9d0211",
@@ -1210,6 +1297,67 @@
     "(189)",
     "(1)",
     "(464)"
+   ]
+  }
+ ],
+ "vinci_year_pair_cells": [
+  {
+   "hash": "2b95bdf95384",
+   "head": [
+    [
+     "Road Infrastructure",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "60 km",
+     "Germany",
+     "Motorway",
+     "A7 Bockenem-Göttingen",
+     "2047",
+     "50%",
+     "no",
+     "Equity method"
+    ],
+    [
+     "45 km",
+     "Germany",
+     "Motorway",
+     "A4 Horselberg",
+     "2037",
+     "50%",
+     "yes",
+     "Equity method"
+    ]
+   ],
+   "header": [
+    "Description",
+    "Country",
+    "Type",
+    "Name",
+    "End of concession",
+    "VINCI share",
+    "Traffic risk",
+    "Consolidation"
+   ],
+   "shape": [
+    21,
+    8
+   ],
+   "tail": [
+    "141 km,",
+    "Colombia",
+    "Motorway",
+    "Via Sumapaz(Bogotá-Girardot)",
+    "2046",
+    "75%",
+    "yes",
+    "Full consolidation"
    ]
   }
  ]

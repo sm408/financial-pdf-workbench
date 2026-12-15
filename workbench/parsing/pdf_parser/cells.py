@@ -66,7 +66,7 @@ def _merge_split_columns(rows, hpaths=None):
     groups, heads = [[0]], [norm(rows[0][0])]
     for j in range(1, len(rows[0])):
         h, g = norm(rows[0][j]), groups[-1]
-        free = not any(r[j] and any(r[k] for k in g) for r in rows[1:])
+        free = not any(r[j] and any(r[k] and not (min(len(r[j]), len(r[k])) <= 2 and max(len(r[j]), len(r[k])) >= 4) for k in g) for r in rows[1:])   # a stray 1-2 character cell next to a real figure is not a conflict
         same = bool(h) and h == heads[-1]
         blank = (not h or not heads[-1]) and len(g) and g[0] > 0 and figures(j) and all(figures(k) for k in g)
         if free and (same or blank):
@@ -77,7 +77,7 @@ def _merge_split_columns(rows, hpaths=None):
             heads.append(h)
     if len(groups) == len(rows[0]):
         return rows, hpaths
-    out = [[next((r[k] for k in g if r[k]), "") for g in groups] for r in rows]
+    out = [[max((r[k] for k in g), key=len) for g in groups] for r in rows]
     for g, h in zip(groups, heads):                         # the merged column keeps whichever header was non-empty
         if h and not out[0][groups.index(g)]:
             out[0][groups.index(g)] = next(rows[0][k] for k in g if norm(rows[0][k]))

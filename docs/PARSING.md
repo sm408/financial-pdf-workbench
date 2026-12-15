@@ -42,6 +42,18 @@ Presentation slides and fact sheets mix ruled grids, merged cells and centred fi
 * **Vertically merged cells** - rows between two horizontal rules (solid or dotted) are one record (`_fill_bands`): figures printed on a line of their own move to the label line, a continuation line "(Nantes Atlantique, ...)" rejoins its label, a spanning value (a country, a centred "Concession") is copied to every row of the band - but a value that sits on a record's own line ("n.a.") never is.
 * **Year ranges** such as `2026 to 2030` stay one cell.
 
+* **Stacked multi-row headers** in gridded tables ("Gains or losses" / "related to" / "derecognition") collapse into one header row; the block ends at the first figure row, and a lone section label ends it too unless it is a header word ("Particulars").
+* **Wrapped cell text and two-line records** ("No. 60, Zi Gao" under "Lu Zuzi [2021]"; the English name under a Chinese one) are joined to the row above; section headings are never joined.
+* **Text-dominated grids** (exhibit indexes, schedules - under 20 % figure cells) use the ruled grid, because rebuilding figure columns from word positions misaligns them.
+* **Dot leaders** ("Accounts payable . . . . 1,142") and centred page-title lines inside the grid's box are not content.
+* **Label cut-off** follows the first mostly-figure grid column, so long labels do not spill into phantom text columns.
+* **Unruled last columns** (a "Total" column outside the cell grid) are included when figures sit just right of the grid.
+* **Coloured header bands** mark where a staggered multi-line header ends; header detection skips the first body row and one section line, and treats `H1`, `Q3`, `FY`, `%` and `2026/2025` as header tokens.
+* **Double-page spreads** (width at least 1100 pt, nothing printed across the centre) are parsed as two pages, so tables on facing pages are not fused.
+* **Side-by-side panels** of one list ("Sr. No. | Name | ... Sr. No. | Name | ...") are stacked into a single table when the first header cell repeats.
+
+Tools for this area: `tools/table_audit.py` (rank pages by defect pattern, re-parse only those), `tools/show_table.py <doc> <page>` (print the parse and save the page image), `tools/make_table_fixtures.py` + `tests/unit/test_table_golden.py` (one-page golden fixtures), `tools/regress.py` (before/after on the library).
+
 ## Confidence
 
 `parsing/pdf_parser/confidence.py` scores each region 0–1 (`conf`, with reasons in `conf_why`), each page (`conf`, `ocr`) and the document (`stats.confidence`, `stats.low_pages`).

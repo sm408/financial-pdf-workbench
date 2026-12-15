@@ -368,10 +368,10 @@ def _numeric_layout(page, t):
                 continue
             if (w[0] + w[2]) / 2 < limit or (not text_mode and not _isval(w[4])):
                 label_words.append(w)
-            elif vals and w[4] in ("to", "-", "–") and re.fullmatch(r"(?:19|20)\d{2}", vals[-1][4]) and abs(vals[-1][3] - w[3]) < 3 and 0 <= w[0] - vals[-1][2] <= 8:
+            elif vals and w[4] in ("to", "-", "–", "/", "&") and re.fullmatch(r"(?:19|20)\d{2}", vals[-1][4]) and abs(vals[-1][3] - w[3]) < 3 and 0 <= w[0] - vals[-1][2] <= 8:
                 vals[-1][4] += " " + w[4]               # "2026 to 2030": a range, not a figure plus a phrase
                 vals[-1][2] = w[2]
-            elif vals and re.fullmatch(r"(?:19|20)\d{2}", w[4]) and re.search(r" (?:to|-|–)$", vals[-1][4]) and 0 <= w[0] - vals[-1][2] <= 8:
+            elif vals and re.fullmatch(r"(?:19|20)\d{2}", w[4]) and re.search(r" (?:to|-|–|/|&)$", vals[-1][4]) and 0 <= w[0] - vals[-1][2] <= 8:
                 vals[-1][4] += " " + w[4]
                 vals[-1][2] = w[2]
             elif not _isval(w[4]):                   # text-column word: merge words on one line into a phrase
@@ -563,7 +563,7 @@ def _header_above(page, t, lay):
                         mid = (anchors[lo]["x0"] + anchors[hi]["x1"]) / 2
                         if abs(mid - it["cx"]) <= 8 and anchors[hi]["x1"] - anchors[lo]["x0"] <= 1.6 * w and (cols is None or len(run) > len(cols)):
                             cols = list(run)
-                if cols is None and lone and below is not None and len(below["value"]) >= 2 and w > 1.6 * (anchors[inside[0]]["w"] if len(inside) == 1 else med_w):
+                if cols is None and lone and below is not None and len(below["value"]) >= 2 and w > 1.6 * (anchors[inside[0]]["w"] if len(inside) == 1 else med_w) and w >= 0.45 * (anchors[-1]["x1"] - anchors[0]["x0"]):
                     cols = list(range(n))                      # a lone wide label on its own line is shared by every column
                 if cols is None and inside:
                     cols = inside
