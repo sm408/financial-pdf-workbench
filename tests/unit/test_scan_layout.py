@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from workbench.api.scan import as_pdf
 from workbench.parsing import fitz_helpers
 from workbench.parsing.pdf_parser import guess_layout, ocr_languages, parse_page
+from workbench.parsing.pdf_parser.ocr_repair import repair_table
 
 failed = 0
 def check(name, cond, extra=""):
@@ -34,6 +35,12 @@ try:
 except HTTPException as e:
     check("garbage is refused", e.status_code == 400)
 
+# --- OCR figure repair: only clear single-character slips, judged from the rest of the column
+fixed, n = repair_table([["", "A", "B"], ["a", "+422", "1.6x"], ["b", "+151", "1.4x"], ["c", "4539", "14x"], ["d", "-259", "1.8x"], ["e", "+375,", "1.1x"]])
+check("'+' read as '4', '14x' for '1.4x' and a trailing comma are repaired", [r[1] for r in fixed[1:]] == ["+422", "+151", "+539", "-259", "+375"] and fixed[3][2] == "1.4x" and n == 3, fixed)
+same, n0 = repair_table([["", "A"], ["a", "4539"], ["b", "12"], ["c", "800"], ["d", "4,200"]])
+check("a column without a clear pattern is left alone", n0 == 0 and same[1][1] == "4539")
+
 # --- scanned page: the layout tools work on the OCR text, and drawn areas survive OCR parsing
 if "eng" in ocr_languages():
     pg = d[0]
@@ -41,6 +48,8 @@ if "eng" in ocr_languages():
     check("an image page is analysed through its OCR copy", k > 0 and len(view.get_text().strip()) > 50, k)
     auto = [b for b in parse_page(pg)["blocks"] if b["type"] == "table"]
     check("OCR finds the table", len(auto) == 1 and len(auto[0]["rows"]) >= 10, [len(b["rows"]) for b in auto])
+    flat = [c for r in auto[0]["rows"] for c in r]
+    check("the first row under a header rule is read (rules are erased before OCR)", any("49,323" in c for c in flat) and any("Concessions" in c for c in flat), flat[:12])
     gg = fitz_helpers._guess_any("test", 1, pg, auto[0]["bbox"])
     check("columns are guessed on the OCR text", len(gg["cols"]) >= 4, gg["cols"])
     drawn = [b for b in parse_page(pg, override={"tables": [{"bbox": auto[0]["bbox"], "cols": gg["cols"], "rows": None}]})["blocks"] if b["type"] == "table"]

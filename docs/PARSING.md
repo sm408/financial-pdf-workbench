@@ -54,6 +54,17 @@ Presentation slides and fact sheets mix ruled grids, merged cells and centred fi
 
 Tools for this area: `tools/table_audit.py` (rank pages by defect pattern, re-parse only those), `tools/show_table.py <doc> <page>` (print the parse and save the page image), `tools/make_table_fixtures.py` + `tests/unit/test_table_golden.py` (one-page golden fixtures), `tools/regress.py` (before/after on the library).
 
+## OCR (images, screenshots, scans)
+
+`parsing/pdf_parser/page.py` prepares the image before Tesseract: it is upscaled to about 300 dpi (long side 3200 px, never downscaled), made grey, contrast-stretched and sharpened,
+and **long thin ruling lines are erased** (`_erase_rules`), because Tesseract treats a text line that touches a rule as graphics and drops it (the first row under a header rule).
+A second Tesseract pass in block mode (`--psm 6`) only *adds* words the automatic pass missed. Tables on OCR pages are found with PyMuPDF's detectors and, if they find none,
+from runs of figure lines (`_tables_from_words`). Finally `ocr_repair.py` fixes one-character figure slips (`4539` for `+539`, a lost thousands comma, `14x` for `1.4x`) only when the
+rest of the column clearly shows the pattern, and notes how many cells it changed.
+
+Measure with `python tools/ocr_eval.py` (renders fixtures at screenshot resolution, OCRs them, scores figure and cell accuracy). Reference on six table fixtures at 90 / 130 dpi:
+figures 85.6 % / 93.9 % before, 96.0 % / 97.1 % now. Environment switches: `OCR_PREP=none`, `OCR_FILL=0`, `OCR_TARGET_PX`.
+
 ## Confidence
 
 `parsing/pdf_parser/confidence.py` scores each region 0–1 (`conf`, with reasons in `conf_why`), each page (`conf`, `ocr`) and the document (`stats.confidence`, `stats.low_pages`).

@@ -584,21 +584,78 @@ def _header_above(page, t, lay):
     return hdr, min(l["top"] for l in taken), paths
 
 
-def _find_tables(page):
-    found = []
-    for strategy in ("lines", "text"):
-        try:
-            tabs = page.find_tables(strategy=strategy).tables
-        except Exception:
+class _LineRow:
+    def __init__(self, bbox, text):
+        self.bbox, self.cells = bbox, [bbox]
+        self.text = text
+
+
+class _WordTable:
+    """A table assembled from printed lines when PyMuPDF's detectors find none (OCR text has no rules to follow)."""
+    synthetic = True
+
+    def __init__(self, lines):
+        x0, x1 = min(l["ws"][0][0] for l in lines) - 3, max(l["ws"][-1][2] for l in lines) + 3
+        self.bbox = (x0, min(l["top"] for l in lines) - 2, x1, max(l["bot"] for l in lines) + 2)
+        self.rows = [_LineRow((x0, l["top"] - 1, x1, l["bot"] + 1), " ".join(w[4] for w in l["ws"])) for l in lines]
+        self.row_count, self.col_count = len(lines), 1
+
+    def extract(self):
+        return [[r.text] for r in self.rows]
+
+
+def _tables_from_words(page, min_fig_lines=4):
+    """Candidate tables on a page without rules: runs of printed lines that carry figures, plus the header lines just above.
+
+    A line is a figure line when it has a label and at least two separate figure words, or three figure words.  A run needs
+    `min_fig_lines` figure lines with no gap of more than ~3 line heights; up to three header lines above it (units, years, titles of
+    columns) are taken along.  Returns [] when the page has no such run.
+    """
+    words = [w for w in page.get_text("words") if w[4].strip()]
+    lines = sorted(_visual_lines(words, 4.0), key=lambda l: l["top"])
+    if len(lines) < min_fig_lines:
+        return []
+    isfig = lambda w: _isval(w[4]) and re.search(r"\d", w[4]) and not re.fullmatch(r"[)%]+", w[4])
+    figline = [sum(1 for w in l["ws"] if isfig(w)) >= 2 for l in lines]
+    lh = sorted(l["bot"] - l["top"] for l in lines)[len(lines) // 2] or 9
+    out, i = [], 0
+    while i < len(lines):
+        if not figline[i]:
+            i += 1
             continue
+        j = i
+        while j + 1 < len(lines) and (figline[j + 1] or (lines[j + 1]["top"] - lines[j]["bot"] < 1.2 * lh and j + 2 < len(lines) and figline[j + 2])) and lines[j + 1]["top"] - lines[j]["bot"] < 3 * lh:
+            j += 1
+        if sum(figline[i:j + 1]) >= min_fig_lines:
+            top = i
+            while top > 0 and i - top < 3 and lines[top]["top"] - lines[top - 1]["bot"] < 2.2 * lh and not figline[top - 1] and len(lines[top - 1]["ws"]) <= 12:
+                top -= 1
+            out.append(_WordTable(lines[top:j + 1]))
+        i = j + 1
+    return out
+
+
+def _find_tables(page, words_ok=False):
+    found = []
+    for strategy in ("lines", "text") + (("words",) if words_ok else ()):
+        if strategy == "words":
+            if found:
+                break                                   # PyMuPDF found tables: the line-based fallback is only for pages where it found none
+            tabs = _tables_from_words(page)
+        else:
+            try:
+                tabs = page.find_tables(strategy=strategy).tables
+            except Exception:
+                continue
         for t in tabs:
-            t = _widen(page, t)
-            raw = _extract(page, t)
+            if not getattr(t, "synthetic", False):
+                t = _widen(page, t)
+            raw = t.extract() if getattr(t, "synthetic", False) else _extract(page, t)
             if not raw:
                 continue
             bbox = tuple(t.bbox)
             lay = _numeric_layout(page, t)
-            if lay is not None and lay.get("text_mode") and _figure_share(_clean_table(raw)) < 0.2:
+            if lay is not None and lay.get("text_mode") and not getattr(t, "synthetic", False) and _figure_share(_clean_table(raw)) < 0.2:
                 lay = None                      # an exhibit list / schedule of text: the ruled grid reads it better than rebuilt figure columns
             numeric, hdr, styles, hpaths = lay is not None, None, None, None
             if numeric:

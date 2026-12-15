@@ -60,3 +60,53 @@ def rapid_page(page, dpi=200):
             fs = max(3.0, min(fs * 1.4, fs * (x1 - x0) / w))
         out.insert_text((x0, y1 - (y1 - y0) * 0.18), txt, fontname=font, fontsize=fs, render_mode=3)
     return doc
+
+
+def tesseract_exe():
+    """Path of the Tesseract command-line program, or None (then PyMuPDF's built-in OCR is used)."""
+    import shutil
+    base = os.path.dirname(os.environ.get("TESSDATA_PREFIX") or r"C:\Program Files\Tesseract-OCR\tessdata")
+    for cand in (os.environ.get("TESSERACT_EXE"), shutil.which("tesseract"), os.path.join(base, "tesseract.exe"), os.path.join(base, "tesseract")):
+        if cand and os.path.exists(cand):
+            return cand
+    return None
+
+
+def tesseract_page(page, pix, lang, tessdata, psm=6):
+    """Searchable one-page doc from the Tesseract program with an explicit page-segmentation mode (6 = one uniform block).
+
+    Tables are read much better with --psm 6 than with the automatic mode, which can skip a whole row printed right under a rule.
+    `pix` is the (cleaned) image of `page`; words come back as TSV boxes and are placed as invisible text at their position.
+    Returns None when the program is missing or fails, so the caller can fall back.
+    """
+    import subprocess, tempfile
+    exe = tesseract_exe()
+    if not exe:
+        return None
+    k = page.rect.width / pix.width
+    with tempfile.TemporaryDirectory() as tmp:
+        png = os.path.join(tmp, "p.png")
+        pix.save(png)
+        try:
+            r = subprocess.run([exe, png, "stdout", "-l", lang, "--psm", str(psm), "--tessdata-dir", tessdata, "tsv"], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=120)
+        except Exception:
+            return None
+    if r.returncode != 0 or not r.stdout:
+        return None
+    doc = pymupdf.open()
+    out = doc.new_page(width=page.rect.width, height=page.rect.height)
+    n = 0
+    for line in r.stdout.splitlines()[1:]:
+        c = line.split("\t")
+        if len(c) < 12 or c[0] != "5" or not c[11].strip() or float(c[10]) < 0:
+            continue
+        x, y, w, h = (float(v) * k for v in c[6:10])
+        txt, font = c[11].strip(), "helv"
+        fs = max(4.0, h * 0.85)
+        tw = pymupdf.get_text_length(txt, fontname=font, fontsize=fs)
+        if tw > 0 and w > 0:
+            fs = max(3.0, min(fs * 1.4, fs * w / tw))
+        out.insert_text((x, y + h - h * 0.18), txt, fontname=font, fontsize=fs, render_mode=3)
+        n += 1
+    return doc if n else None

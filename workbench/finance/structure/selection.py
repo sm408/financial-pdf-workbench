@@ -118,8 +118,10 @@ def demote_strays(tables, marks=None):
         if (strong0 and nv0 >= 3) or (nv0 >= 8 and cov0 >= 0.15):
             best["_primary"] = True
             keep = {id(best)}
+            cons = lambda x: bool(re.search(r"consolidated|konsolidasi", x.get("title") or "", re.I))
             for (s, strong, nv, cov), t in scored[1:]:
-                if strong and nv >= 8 and s >= s0 - 3.0:
+                # a statement set of the other kind (consolidated vs. company-only) is a second set, not a look-alike: it gets more slack
+                if strong and nv >= 8 and s >= s0 - (8.0 if cons(t) != cons(best) else 3.0):
                     keep.add(id(t))                              # a second statement of the same kind with a real title (e.g. a restated or interim set)
         else:
             keep = set()

@@ -8,10 +8,12 @@ import pymupdf as fitz
 from workbench.finance import financial
 from workbench.parsing import meta
 
+from workbench.parsing import ocr_engines
 from .cells import TESSDATA, _inside, _with_header
 from .rows import _find_tables
 from .manual_layout import apply_override
 from .confidence import annotate_page
+from .ocr_repair import repair_table
 
 
 def ocr_languages():
@@ -22,13 +24,96 @@ def ocr_languages():
         return []
 
 
+OCR_PREP = os.environ.get("OCR_PREP", "enhance")      # enhance (default) | none   - image clean-up before Tesseract
+OCR_FILL = os.environ.get("OCR_FILL", "1") != "0"     # second pass (Tesseract --psm 6) that only adds words the automatic pass missed
+OCR_TARGET_PX = int(os.environ.get("OCR_TARGET_PX", "3200"))   # long side to upscale small screenshots to
+
+
+def _erase_rules(img):
+    """Paint out long thin ruling lines (table borders, underlines under headers).  Tesseract treats a text line touching a rule as
+    graphics and drops it - the first row right under a header rule disappears.  Thick dark bands (filled headers) are left alone."""
+    import numpy as np
+    from PIL import Image
+    a = np.array(img)
+    dark = a < 140
+    H, W = a.shape
+
+    def runs(mask, need, thick_max):
+        """Indices of lines (rows of `mask`) whose longest dark run >= need and that form a stripe thinner than thick_max."""
+        cand = [i for i in np.flatnonzero(mask.sum(axis=1) >= need)
+                if (lambda r: len(r) and (np.diff(np.flatnonzero(np.diff(np.concatenate(([0], r.view(np.int8), [0]))) != 0)).reshape(-1)[::2].max()) >= need)(mask[i])]
+        out, i = [], 0
+        while i < len(cand):
+            j = i
+            while j + 1 < len(cand) and cand[j + 1] - cand[j] <= 1:
+                j += 1
+            if cand[j] - cand[i] + 1 <= thick_max:
+                out += list(range(max(0, cand[i] - 1), cand[j] + 2))
+            i = j + 1
+        return out
+
+    rows = runs(dark, int(0.25 * W), max(8, int(0.008 * H)))
+    cols = runs(dark.T, int(0.20 * H), max(8, int(0.008 * W)))
+    if rows:
+        a[[r for r in rows if r < H], :] = 255
+    if cols:
+        a[:, [c for c in cols if c < W]] = 255
+    return Image.fromarray(a)
+
+
+def _ocr_pixmap(page):
+    """The page as an image for OCR.  Screenshots and phone photos are small and soft: upscale to a size Tesseract reads well
+    (about 300 dpi), convert to grey, stretch the contrast and sharpen.  Never downscales; the page size is preserved."""
+    pix = page.get_pixmap(dpi=200)
+    if OCR_PREP == "none":
+        return pix
+    from PIL import Image, ImageFilter, ImageOps
+    img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples) if pix.n == 3 else Image.frombytes("RGBA", (pix.width, pix.height), pix.samples).convert("RGB")
+    long_side = max(img.size)
+    # the page's own raster (if it is one big image) tells the true source resolution; render from it instead of resampling a render
+    infos = page.get_image_info(xrefs=True)
+    if len(infos) == 1 and fitz.Rect(infos[0]["bbox"]).get_area() > 0.9 * page.rect.get_area() and infos[0].get("xref"):
+        try:
+            src = Image.open(__import__("io").BytesIO(page.parent.extract_image(infos[0]["xref"])["image"])).convert("RGB")
+            if max(src.size) < long_side:
+                img = src.resize(img.size, Image.LANCZOS) if False else src            # keep the native pixels, enlarge below
+        except Exception:
+            pass
+    k = max(1.0, OCR_TARGET_PX / max(img.size))
+    if k > 1.05:
+        img = img.resize((round(img.width * k), round(img.height * k)), Image.LANCZOS)
+    img = ImageOps.autocontrast(ImageOps.grayscale(img), cutoff=1).filter(ImageFilter.UnsharpMask(radius=2, percent=120, threshold=3))
+    img = _erase_rules(img).convert("RGB")         # (pdfocr returns no text for a grey pixmap)
+    out = pymupdf.Pixmap(pymupdf.csRGB, img.width, img.height, img.tobytes(), False)
+    out.set_dpi(round(img.width / page.rect.width * 72), round(img.height / page.rect.height * 72))     # so the OCR page keeps the page's size
+    return out
+
+
 def _ocr_page(page, lang="eng"):
     """Return a searchable one-page doc made by OCR-ing a scanned page."""
-    from workbench.parsing import ocr_engines
     if ocr_engines.choose(lang) == "rapidocr":
         return ocr_engines.rapid_page(page)
-    pix = page.get_pixmap(dpi=200)
-    return pymupdf.open("pdf", pix.pdfocr_tobytes(language=lang, tessdata=TESSDATA))
+    pix = _ocr_pixmap(page)
+    base = pymupdf.open("pdf", pix.pdfocr_tobytes(language=lang, tessdata=TESSDATA))
+    if OCR_FILL:      # Tesseract's automatic layout analysis can skip a whole line (e.g. a row right under a rule): read again as one block, add only what is missing
+        extra = ocr_engines.tesseract_page(page, pix, lang, TESSDATA, 6)
+        if extra is not None:
+            _add_missing_words(base[0], extra[0])
+    return base
+
+
+def _add_missing_words(base, extra):
+    """Insert into `base` (an OCR page) every word of `extra` whose centre is not on a word `base` already has."""
+    have = [pymupdf.Rect(w[:4]) + (-2, -2, 2, 2) for w in base.get_text("words")]
+    for w in extra.get_text("words"):
+        cx, cy = (w[0] + w[2]) / 2, (w[1] + w[3]) / 2
+        if any(r.x0 <= cx <= r.x1 and r.y0 <= cy <= r.y1 for r in have):
+            continue
+        h, tw = w[3] - w[1], pymupdf.get_text_length(w[4], fontname="helv", fontsize=max(4.0, (w[3] - w[1]) * 0.85))
+        fs = max(4.0, h * 0.85)
+        if tw > 0 and w[2] - w[0] > 0:
+            fs = max(3.0, min(fs * 1.4, fs * (w[2] - w[0]) / tw))
+        base.insert_text((w[0], w[3] - h * 0.18), w[4], fontname="helv", fontsize=fs, render_mode=3)
 
 
 SPREAD_MIN_WIDTH = 1100        # pt: A3 landscape (1191) / tabloid (1224) double pages; slides and A4 landscape are far narrower
@@ -105,9 +190,13 @@ def _parse_page(page, ocr=True, scanned=False, ocr_lang="eng", override=None):
         except Exception as e:  # tesseract missing etc.
             notes.append(f"OCR failed ({ocr_lang}): {e}")
     textpage = None
-    tables = _find_tables(page)
+    tables = _find_tables(page, words_ok=scanned)
     if override:
         tables = apply_override(page, tables, override)
+    if scanned:                                          # OCR text: fix one-character figure slips using the rest of each column
+        fixed = sum(repair_table(t["rows"])[1] for t in tables)
+        if fixed:
+            notes.append(f"OCR: {fixed} figure(s) corrected from their column's pattern")
     pw, ph = page.rect.width, page.rect.height
     blocks = [{"type": "table", "bbox": t["bbox"], "rows": t["rows"], "header": t["rows"][0], "detection": t["strategy"],
                **({"styles": t["styles"]} if t.get("styles") else {}), **({"header_paths": t["hpaths"]} if t.get("hpaths") else {})}
