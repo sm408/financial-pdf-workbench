@@ -35,7 +35,7 @@ Most test files call the running server (start it first). Run them from the proj
 | `tests/api/test_finance_api.py` | finance.json, standard ids, validation, corrections, Excel, undo |
 | `tests/api/test_consolidation.py` | multi-year master tables, restatements (synthetic Acme) |
 | `tests/unit/test_ingest_unit.py` | classification, SEC contact rule |
-| `tests/unit/test_table_golden.py` | table extraction on 30 one-page fixtures vs recorded snapshots (about 15 s, `--update` to re-record) |
+| `tests/unit/test_table_golden.py` | table extraction on 26 one-page fixtures vs recorded snapshots (about 15 s, `--update` to re-record) |
 | `tests/unit/test_table_cleaning.py` | table clean-up helpers (merged columns, wrapped labels, bands) |
 | `python tools/impact.py --run` | only the tests a change can affect, chosen from the graphify code graph |
 | `tests/unit/test_logs.py` | log filters, statistics, clearing (in-memory DB) and confidence scoring |

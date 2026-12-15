@@ -59,6 +59,16 @@ def _parse_spread(page, ocr_lang):
             notes += half["notes"]
     finally:
         page.set_cropbox(orig)
+    # a right-hand page without a title of its own continues the left one ("Statement of Changes in Equity" over both pages)
+    halves = [[b for b in blocks if (b["bbox"][0] + b["bbox"][2]) / 2 < r.width / 2], [b for b in blocks if (b["bbox"][0] + b["bbox"][2]) / 2 >= r.width / 2]]
+    top = lambda hs: [b for b in hs if b["type"] == "text" and b.get("label") == "heading" and b["bbox"][1] < 0.35 * r.height]
+    if top(halves[0]) and not top(halves[1]):
+        title = " ".join(b["text"] for b in top(halves[0]))
+        for b in halves[1]:
+            if b["type"] == "table" and len(b["rows"]) >= 10 and (b.get("meta") or {}).get("statement_type") == "table":
+                alt = financial.enrich(b["rows"], title)
+                if alt.get("statement_type") in ("equity_statement", "cash_flow"):
+                    b["meta"] = alt
     for i, b in enumerate(blocks):
         b["id"] = i
     return annotate_page({"width": r.width, "height": r.height, "blocks": blocks, "notes": notes + ["double-page spread: halves parsed separately"]})
@@ -134,6 +144,14 @@ def _parse_page(page, ocr=True, scanned=False, ocr_lang="eng", override=None):
         above.sort(key=lambda b: b["bbox"][1])
         rows = _with_header(t)
         meta = financial.enrich(rows, "\n".join(b["text"] for b in above))
+        if meta.get("statement_type") == "table" and len(rows) >= 10:
+            # a big table far below its statement title ("Statement of Changes in Equity" over sub-tables A. / B.): fall back to the
+            # nearest heading in the top third of the page, which is where primary-statement titles are printed
+            heads = [b for b in blocks if b["type"] == "text" and b.get("label") == "heading" and b["bbox"][3] <= t["bbox"][1] + 4 and b["bbox"][1] < 0.35 * ph]
+            if heads:
+                alt = financial.enrich(rows, max(heads, key=lambda b: b["bbox"][1])["text"])
+                if alt.get("statement_type") != "table":
+                    meta = alt
         for b in blocks:
             if b["type"] == "table" and b["bbox"] == t["bbox"]:
                 b["meta"] = meta

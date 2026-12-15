@@ -146,6 +146,8 @@ def _equity_checks(t):
 
 
 def _cash_flow_checks(t):
+    if t["statement"] != "cash_flow" and len(t["rows"]) < 10:
+        return []          # a short note/analysis table of cash-flow lines has no FX or other rows: its three flows cannot be expected to sum to the net change
     out, c = [], _by_concept(t)
     last = lambda name: c[name][-1] if c.get(name) else None
     nets = [last("NetCashOperating"), last("NetCashInvesting"), last("NetCashFinancing")]
