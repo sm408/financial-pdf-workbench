@@ -162,6 +162,265 @@
    ]
   }
  ],
+ "lse_spread_cashflow": [
+  {
+   "hash": "bf3c02700932",
+   "head": [
+    [
+     "A. Cash Flow from Operating Activities",
+     "",
+     ""
+    ],
+    [
+     "Net Profit Before Tax as per Statement of Profit and Loss",
+     "",
+     ""
+    ],
+    [
+     "Continuing Operations",
+     "55,273",
+     "54,118"
+    ]
+   ],
+   "header": [
+    "",
+    "2023-24",
+    "2022-23"
+   ],
+   "shape": [
+    50,
+    3
+   ],
+   "tail": [
+    "Closing Balance of Cash and Cash Equivalents (Refer Note 9)",
+    "69,248",
+    "61,007"
+   ]
+  }
+ ],
+ "lse_spread_panels": [
+  {
+   "hash": "ef5c280effcf",
+   "head": [
+    [
+     "46",
+     "Den Rajkot City Communication Private India Limited",
+     "",
+     "33.97%"
+    ],
+    [
+     "47",
+     "Den Satellite Cable TV Network Limited India",
+     "",
+     "50.31%"
+    ],
+    [
+     "48",
+     "Den Saya Channel Network Limited",
+     "India",
+     "33.99%"
+    ]
+   ],
+   "header": [
+    "Sr. No.",
+    "Name of the Enterprise",
+    "Country of",
+    "Ownership Interest"
+   ],
+   "shape": [
+    80,
+    4
+   ],
+   "tail": [
+    "124",
+    "Indiavidual Learning Limited",
+    "India",
+    "56.72%"
+   ]
+  },
+  {
+   "hash": "615af8115df3",
+   "head": [
+    [
+     "125",
+     "",
+     "Indiawin Sports Middle East Limited * United Arab Emirates",
+     "100.00%"
+    ],
+    [
+     "126",
+     "Indiawin Sports Private Limited",
+     "India",
+     "100.00%"
+    ],
+    [
+     "127",
+     "Indiawin Sports USA Inc. *",
+     "USA",
+     "100.00%"
+    ]
+   ],
+   "header": [
+    "Sr. No.",
+    "Name of the Enterprise",
+    "Country of Ownership Interest Incorporation",
+    "Proportion of"
+   ],
+   "shape": [
+    43,
+    4
+   ],
+   "tail": [
+    "165",
+    "M Entertainments Private Limited",
+    "India",
+    "83.17%"
+   ]
+  },
+  {
+   "hash": "b38d3de3410e",
+   "head": [
+    [
+     "166",
+     "Mahadev Den Cable Network Limited",
+     "India",
+     "",
+     "33.99%"
+    ],
+    [
+     "167",
+     "Mahavir Den Entertainment Private Limited",
+     "India",
+     "",
+     "34.09%"
+    ],
+    [
+     "168",
+     "Mansion Cable Network Private Limited India",
+     "",
+     "",
+     "43.98%"
+    ]
+   ],
+   "header": [
+    "Sr. No.",
+    "Name of the Enterprise",
+    "Country of",
+    "Ownership Interest Incorporation",
+    "Proportion of"
+   ],
+   "shape": [
+    42,
+    5
+   ],
+   "tail": [
+    "206",
+    "RBML Solutions India Limited",
+    "India",
+    "",
+    "51.00%"
+   ]
+  }
+ ],
+ "lse_spread_related_party": [
+  {
+   "hash": "57cef961ef92",
+   "head": [
+    [
+     "12 Selling and Distribution Expenses",
+     "",
+     ""
+    ],
+    [
+     "Associates",
+     "",
+     ""
+    ],
+    [
+     "BookmyShow Live Private Limited",
+     "1",
+     "-"
+    ]
+   ],
+   "header": [
+    "Particulars",
+    "2023-24",
+    "2022-23"
+   ],
+   "shape": [
+    47,
+    3
+   ],
+   "tail": [
+    "IBN Lokmat News Private Limited",
+    "3",
+    "2"
+   ]
+  },
+  {
+   "hash": "fcfba3275de0",
+   "head": [
+    [
+     "16 General Expenses",
+     "",
+     ""
+    ],
+    [
+     "Associates",
+     "",
+     ""
+    ],
+    [
+     "Big Tree Entertainment Private Limited",
+     "3",
+     "1"
+    ]
+   ],
+   "header": [
+    "Particulars",
+    "2023-24",
+    "2022-23"
+   ],
+   "shape": [
+    41,
+    3
+   ],
+   "tail": [
+    "Reliance Logistics and Warehouse Holdings Limited",
+    "10,901",
+    "-"
+   ]
+  },
+  {
+   "hash": "025f4ecd7774",
+   "head": [
+    [
+     "1 Loans and Advances",
+     ""
+    ],
+    [
+     "Associates",
+     ""
+    ],
+    [
+     "NexWafe GmbH 95",
+     "-"
+    ]
+   ],
+   "header": [
+    "Particulars 2023-24",
+    "2022-23"
+   ],
+   "shape": [
+    8,
+    2
+   ],
+   "tail": [
+    "Brooks Brothers India Private Limited -",
+    "1"
+   ]
+  }
+ ],
  "nyse_balance_sheet_leaders": [
   {
    "hash": "8a0fd7fa7f9b",

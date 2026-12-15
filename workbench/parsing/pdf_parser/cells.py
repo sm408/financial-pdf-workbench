@@ -185,6 +185,43 @@ def _merge_continuation_rows(rows, styles=None):
     return out, ost
 
 
+def _split_panels(rows, styles=None):
+    """Stack side-by-side panels of one list ("Sr. No. | Name | Country | % ... Sr. No. | Name | Country | %") into a single table.
+
+    Long lists are often typeset in 2-4 columns.  The header's first cell then repeats ("Sr. No." twice); each repeat starts a panel.
+    Panels are cut there, their empty columns dropped, and stacked top to bottom when they end up with the same column count.
+    Returns (rows, styles); unchanged when the table is not made of repeated panels.
+    """
+    head = rows[0]
+    norm = lambda t: re.sub(r"\s+", " ", (t or "").strip().lower())
+    key = norm(head[0]) or next((norm(c) for c in head if norm(c)), "")
+    starts = [j for j, c in enumerate(head) if key and norm(c) == key]
+    if len(starts) < 2:
+        return rows, styles
+    cuts = starts + [len(head)]
+    panels = []
+    for a, b in zip(cuts[:-1], cuts[1:]):
+        body = [r[a:b] for r in rows[1:]]
+        keep = [j for j in range(b - a) if any(r[j].strip() for r in body) or (head[a + j] or "").strip()]
+        panels.append((keep, body, [head[a + j] for j in keep]))
+    # the data columns of a panel are the ones that hold data; the header may sit over an empty neighbour column
+    shaped = []
+    for a, (keep, body, hdr) in zip(starts, panels):
+        data = [j for j in range(len(body[0]) if body else 0) if any(r[j].strip() for r in body)]
+        shaped.append((data, body))
+    if len({len(d) for d, _ in shaped}) != 1 or len(shaped[0][0]) < 2:
+        return rows, styles
+    out = [[t for t in (head[starts[0]:cuts[1]]) if t.strip()]]
+    width = len(shaped[0][0])
+    out[0] = (out[0] + [""] * width)[:width]
+    for data, body in shaped:
+        for r in body:
+            cells = [r[j] for j in data]
+            if any(c.strip() for c in cells):
+                out.append(cells)
+    return out, ([styles[0]] + [[None, False]] * (len(out) - 1) if styles else styles)
+
+
 def _figure_share(rows):
     """Share of body cells (label column excluded) that are figures; ~0 for exhibit lists, 1 for statements."""
     cells = [c.strip() for r in rows[1:] for c in r[1:] if c.strip()]

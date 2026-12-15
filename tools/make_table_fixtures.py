@@ -21,6 +21,7 @@ CASES = {
     "vinci_segment_total_column": ("vinci-half-year", 36), "tsla_exhibit_index": ("NASDAQ_TSLA", 102), "nyse_exhibit_index": ("NYSE_OI", 114),
     "nyse_balance_sheet_leaders": ("NYSE_OI", 60), "nyse_toc_leaders": ("NYSE_OI", 4), "cn_undertakings": ("7a412fe8", 34),
     "tsla_exhibit_wrapped_number": ("NASDAQ_TSLA", 105), "cn_bilingual_shareholders": ("7a412fe8", 8),
+    "lse_spread_panels": ("LSE_RIGD", 144), "lse_spread_related_party": ("LSE_RIGD", 136), "lse_spread_cashflow": ("LSE_RIGD", 70),
 }
 
 con = sqlite3.connect(os.path.join(db.DATA, "app.db"))

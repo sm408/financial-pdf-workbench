@@ -31,13 +31,52 @@ def _ocr_page(page, lang="eng"):
     return pymupdf.open("pdf", pix.pdfocr_tobytes(language=lang, tessdata=TESSDATA))
 
 
+SPREAD_MIN_WIDTH = 1100        # pt: A3 landscape (1191) / tabloid (1224) double pages; slides and A4 landscape are far narrower
+
+
+def _is_spread(page):
+    """A double-page spread: wide, landscape, nothing printed across the centre line and text on both halves."""
+    r = page.rect
+    if r.width < SPREAD_MIN_WIDTH or r.width < r.height:
+        return False
+    mid, words = r.width / 2, page.get_text("words")
+    left = sum(w[2] <= mid + 3 for w in words)
+    return left >= 25 and len(words) - left >= 25 and sum(w[0] < mid - 3 and w[2] > mid + 3 for w in words) <= 1
+
+
+def _parse_spread(page, ocr_lang):
+    """Parse the two halves of a spread as separate pages (so side-by-side tables are not fused) and merge the regions."""
+    r, blocks, notes = page.rect, [], []
+    orig = pymupdf.Rect(page.cropbox)
+    try:
+        for x0, x1 in ((0, r.width / 2), (r.width / 2, r.width)):
+            page.set_cropbox(pymupdf.Rect(x0, 0, x1, r.height))
+            half = _parse_page(page, ocr_lang=ocr_lang)
+            for b in half["blocks"]:
+                bb = b["bbox"]
+                b["bbox"] = [round(bb[0] + x0, 1), bb[1], round(bb[2] + x0, 1), bb[3]]
+                blocks.append(b)
+            notes += half["notes"]
+    finally:
+        page.set_cropbox(orig)
+    for i, b in enumerate(blocks):
+        b["id"] = i
+    return annotate_page({"width": r.width, "height": r.height, "blocks": blocks, "notes": notes + ["double-page spread: halves parsed separately"]})
+
+
 def parse_page(page, ocr=True, scanned=False, ocr_lang="eng", override=None):
     """Parse one page into labelled regions; OCRs scanned pages and applies manual layout overrides."""
+    if not scanned and not override and _is_spread(page):
+        return _parse_spread(page, ocr_lang)
+    return _parse_page(page, ocr, scanned, ocr_lang, override)
+
+
+def _parse_page(page, ocr=True, scanned=False, ocr_lang="eng", override=None):
     notes = []
     if not scanned and ocr and len(page.get_text().strip()) < 20:
         try:
             odoc = _ocr_page(page, ocr_lang)
-            res = parse_page(odoc[0], ocr=False, scanned=True)
+            res = _parse_page(odoc[0], ocr=False, scanned=True)
             sx, sy = page.rect.width / res["width"], page.rect.height / res["height"]
             for blk in res["blocks"]:
                 x0, y0, x1, y1 = blk["bbox"]

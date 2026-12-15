@@ -3,7 +3,7 @@
 import re
 import pymupdf
 
-from .cells import _LABEL_CONT, CUR, _clean_table, _cluster, _extract, _inside, _isval, _FIGURE, _collapse_header, _figure_share, _merge_continuation_rows, _merge_split_columns, _merge_wrapped_labels, _numeric_ratio
+from .cells import _LABEL_CONT, CUR, _clean_table, _cluster, _extract, _inside, _isval, _FIGURE, _collapse_header, _figure_share, _split_panels, _merge_continuation_rows, _merge_split_columns, _merge_wrapped_labels, _numeric_ratio
 
 
 EDGE = {"r": lambda w: w[2], "l": lambda w: w[0], "c": lambda w: (w[0] + w[2]) / 2}
@@ -614,12 +614,14 @@ def _find_tables(page):
                     rows, hpaths = _merge_split_columns(rows, hpaths)
                 if not hdr:                                           # no assembled header: the first rows may be a stacked header
                     rows, styles = _collapse_header(rows, styles)
+                    rows, styles = _split_panels(rows, styles)
                 rows, styles = _merge_continuation_rows(rows, styles)
                 rows, styles = _merge_wrapped_labels(rows, styles)
             else:
                 rows = _clean_table(raw)
                 rows = _merge_split_columns(rows)[0]
                 rows = _collapse_header(rows)[0]
+                rows = _split_panels(rows)[0]
                 rows = _merge_continuation_rows(rows)[0]
                 rows = _merge_wrapped_labels(rows)[0]
             if rows and ((lay and lay.get("text_mode")) or not numeric) and _numeric_ratio(rows) < 0.3:
