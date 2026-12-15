@@ -3,7 +3,7 @@
 import re
 import pymupdf
 
-from .cells import _LABEL_CONT, CUR, _clean_table, _cluster, _extract, _inside, _isval, _FIGURE, _merge_split_columns, _merge_wrapped_labels, _numeric_ratio
+from .cells import _LABEL_CONT, CUR, _clean_table, _cluster, _extract, _inside, _isval, _FIGURE, _collapse_header, _figure_share, _merge_continuation_rows, _merge_split_columns, _merge_wrapped_labels, _numeric_ratio
 
 
 EDGE = {"r": lambda w: w[2], "l": lambda w: w[0], "c": lambda w: (w[0] + w[2]) / 2}
@@ -123,6 +123,9 @@ def _row_styles(page, t, n_hdr, limit, rects=None):
     return out
 
 
+_LEADER_WORD = re.compile(r"[.·…_]{1,}")
+
+
 def _label_spans(t, limit):
     """Ruled column spans to the left of the figures, e.g. [Country][Name][Description], else None.
 
@@ -142,6 +145,31 @@ def _label_spans(t, limit):
     if len(spans) < 2:
         return None
     return spans, max(range(len(spans)), key=lambda i: spans[i][1] - spans[i][0])
+
+
+class _Widened:
+    """A PyMuPDF table seen with a wider bbox (everything else is forwarded unchanged)."""
+
+    def __init__(self, t, bbox):
+        self._t, self.bbox = t, bbox
+
+    def __getattr__(self, name):
+        return getattr(self._t, name)
+
+
+def _widen(page, t):
+    """Extend a table to the right when figure columns lie just outside its grid.
+
+    Unruled last columns ("Total" in a segment table) are not part of the cell grid.  If at least a quarter of the rows have a
+    figure within 90 pt right of the grid, and nothing but figures sits there, the table grows to include them.
+    """
+    x0, y0, x1, y1 = t.bbox
+    zone = pymupdf.Rect(x1 - 2, y0, min(page.rect.width - 20, x1 + 90), y1)
+    words = [w for w in page.get_text("words", clip=zone) if (w[0] + w[2]) / 2 > x1]
+    figs = [w for w in words if _isval(w[4]) and re.search(r"\d", w[4])]
+    if len(figs) < max(3, 0.25 * t.row_count) or len(figs) < 0.7 * len(words):
+        return t
+    return _Widened(t, (x0, y0, max(w[2] for w in figs) + 3, y1))
 
 
 def _band_bottom(page, t):
@@ -269,7 +297,7 @@ def _numeric_layout(page, t):
     first = next((c for c in t.rows[0].cells if c), None)
     limit = first[2] if first and first[2] < x0 + 0.7 * (x1 - x0) else x0 + 0.3 * (x1 - x0)
     fs = _figure_start(page, t)
-    if fs and fs - limit > 40 and _label_spans(t, fs):      # several ruled text columns before the figures: the label area ends where the figures start
+    if fs and fs - limit > 40:      # the label area (one or several ruled text columns) ends where the first figure column starts
         limit = fs - 4
     rbs = []
     for r in t.rows:
@@ -281,6 +309,13 @@ def _numeric_layout(page, t):
     rects = [(x0, r.bbox[1], x1, r.bbox[3]) for r in t.rows]
     if any(_fig_lines(ws, limit) >= 2 for ws in rbs):      # PyMuPDF's bands span several printed lines: rebuild rows from the lines themselves
         rbs, rects = _line_rows(page, t, limit)
+    lead = 0                                                # centred page-title lines inside the grid's box ("CONSOLIDATED BALANCE SHEETS")
+    for ws in rbs:
+        if not ws or any(re.search(r"\d", w[4]) for w in ws) or min(w[0] for w in ws) <= x0 + 0.12 * (x1 - x0):
+            break
+        lead += 1
+    if 0 < lead < len(rbs) - 2:
+        rbs, rects = rbs[lead:], rects[lead:]
     gh = _grid_header(page, t) if _label_spans(t, limit) else None
     if gh:                                                  # take the header band out of the body rows
         keep = [i for i, ws in enumerate(rbs)]
@@ -320,16 +355,16 @@ def _numeric_layout(page, t):
     seg = _label_spans(t, limit) if text_mode else None
     if seg and sum(1 for ws in rbs for w in ws if (w[0] + w[2]) / 2 < seg[0][seg[1]][0]) < 3:
         seg = None                                    # nothing printed outside the label column: not a multi-column label area
-    bb = _band_bottom(page, t) if body_top is None or n_hdr == 0 else None
-    if bb is not None:                                    # header lines = every line inside the coloured band
-        nb = sum(1 for r in rects if (r[1] + r[3]) / 2 < bb)
-        if 0 < nb < len(rbs_all):
+    bb = None if gh else _band_bottom(page, t)             # (a ruled header row already told us where the header ends)
+    if bb is not None:                                    # header lines = every line lying inside the coloured band
+        nb = sum(1 for r in rects if r[3] <= bb + 4)
+        if n_hdr < nb < len(rbs_all):
             n_hdr, body_top, rbs, year_hdr = nb, rects[nb][1], rbs_all[nb:], True
     bands, nval, sides = [], 0, []
     for ws in rbs:
         label_words, vals, texts = [], [], []
         for w in ws:
-            if w[4] in CUR:
+            if w[4] in CUR or _LEADER_WORD.fullmatch(w[4]):          # currency symbols and dot leaders are not content
                 continue
             if (w[0] + w[2]) / 2 < limit or (not text_mode and not _isval(w[4])):
                 label_words.append(w)
@@ -466,10 +501,11 @@ def _header_above(page, t, lay):
     ext = lay["ext"]
     n, hl = len(ext), lay["hdr_limit"]
     num_ctr = [(a + b) / 2 for a, b in ext]
-    taken, prev_top = [], y0
-    for ln in _visual_lines(page.get_text("words", clip=pymupdf.Rect(x0, max(0, y0 - 110), x1, y0))):
+    taken, prev_top, skipped = [], y0, False
+    above = [w for w in page.get_text("words", clip=pymupdf.Rect(x0, max(0, y0 - 110), x1, y0 + 12)) if (w[1] + w[3]) / 2 < y0 - 1]   # words of the first body row start above y0: leave them out
+    for ln in _visual_lines(above):
         text = " ".join(w[4] for w in ln["ws"])
-        gap = 14 if taken else max(14, y0 - t.bbox[1] + 8)   # the first header line may sit anywhere in a header row that is part of the grid
+        gap = 8 if taken else max(14, y0 - t.bbox[1] + 8)   # the first header line may sit anywhere in a header row that is part of the grid
         if prev_top - ln["bot"] > gap or re.fullmatch(r"\([^()]*\)", text):
             break  # detached from the table, or a "(in millions)" note
         groups = _phrases(ln["ws"])
@@ -477,6 +513,9 @@ def _header_above(page, t, lay):
             break  # a title spanning the page, not a header
         value = [g for g in groups if (g[0][0] + g[-1][2]) / 2 >= hl]
         if not value:
+            if not taken and not skipped:   # one section line ("Income statement") may sit between the header and the first row
+                skipped, prev_top = True, ln["top"]
+                continue
             break
         if all(min(abs(c - (g[0][0] + g[-1][2]) / 2) for c in num_ctr) > 60 for g in value):
             break  # nowhere near the figure columns: a title
@@ -553,11 +592,14 @@ def _find_tables(page):
         except Exception:
             continue
         for t in tabs:
+            t = _widen(page, t)
             raw = _extract(page, t)
             if not raw:
                 continue
             bbox = tuple(t.bbox)
             lay = _numeric_layout(page, t)
+            if lay is not None and lay.get("text_mode") and _figure_share(_clean_table(raw)) < 0.2:
+                lay = None                      # an exhibit list / schedule of text: the ruled grid reads it better than rebuilt figure columns
             numeric, hdr, styles, hpaths = lay is not None, None, None, None
             if numeric:
                 rows, styles = lay["rows"], list(lay["styles"])
@@ -570,10 +612,15 @@ def _find_tables(page):
                 hpaths = [hpaths[j] for j in cidx] if hpaths else None
                 if hdr or not any(_FIGURE.match(c.strip()) for c in rows[0][1:] if c.strip()):   # first row is a header (no figures)
                     rows, hpaths = _merge_split_columns(rows, hpaths)
+                if not hdr:                                           # no assembled header: the first rows may be a stacked header
+                    rows, styles = _collapse_header(rows, styles)
+                rows, styles = _merge_continuation_rows(rows, styles)
                 rows, styles = _merge_wrapped_labels(rows, styles)
             else:
                 rows = _clean_table(raw)
                 rows = _merge_split_columns(rows)[0]
+                rows = _collapse_header(rows)[0]
+                rows = _merge_continuation_rows(rows)[0]
                 rows = _merge_wrapped_labels(rows)[0]
             if rows and ((lay and lay.get("text_mode")) or not numeric) and _numeric_ratio(rows) < 0.3:
                 rows = _fill_down(rows)

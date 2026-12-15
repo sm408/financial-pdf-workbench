@@ -14,3 +14,6 @@ ss/
 
 # Local Claude Code settings
 .claude/
+
+# graphify output (local code graph)
+graphify-out/

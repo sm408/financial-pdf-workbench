@@ -1,0 +1,957 @@
+{
+ "cn_bilingual_shareholders": [
+  {
+   "hash": "1581f6e40e36",
+   "head": [
+    [
+     "(1) 華魯控股集團有限公司(“華魯控股”) State-owned (i) Hualu Holdings Group Co. Ltd. (“HHC”)",
+     "",
+     "29.70",
+     "204,864,092",
+     "RMB-denominated ordinary shares"
+    ],
+    [
+     "香港中央結算（代理人）有限公司 H Shares HKSCC Nominees Limited",
+     "",
+     "28.03",
+     "193,314,037",
+     "Overseas listed foreign shares"
+    ],
+    [
+     "華魯投資發展有限公司(“華魯投資”) State-owned Hualu Investment Development Co., Ltd",
+     "",
+     "5.38",
+     "37,091,988",
+     "RMB-denominated ordinary shares"
+    ]
+   ],
+   "header": [
+    "Name of Shareholders Shareholders",
+    "share capital (%)",
+    "the Reporting Period",
+    "",
+    "Class of shares"
+   ],
+   "shape": [
+    21,
+    5
+   ],
+   "tail": [
+    "盛麗 Natural person in the Sheng Li territory",
+    "",
+    "0.13",
+    "900,800",
+    "RMB-denominated ordinary shares"
+   ]
+  }
+ ],
+ "cn_stacked_header": [
+  {
+   "hash": "ac9bfe52cdf6",
+   "head": [
+    [
+     "Receivables financing",
+     "Bill endorsement",
+     "816,036,593.38",
+     ""
+    ]
+   ],
+   "header": [
+    "Item",
+    "Transfer method",
+    "Amount derecognized",
+    "Gains or losses related to derecognition"
+   ],
+   "shape": [
+    2,
+    4
+   ],
+   "tail": [
+    "Receivables financing",
+    "Bill endorsement",
+    "816,036,593.38",
+    ""
+   ]
+  },
+  {
+   "hash": "2c838c6b6c97",
+   "head": [
+    [
+     "Accounts receivable",
+     "Factoring",
+     "2,434,193.83",
+     ""
+    ]
+   ],
+   "header": [
+    "Item",
+    "Asset transfer method",
+    "Amount of assets formed by continued involvement",
+    "Amount of liabilities arising from continued involvement"
+   ],
+   "shape": [
+    2,
+    4
+   ],
+   "tail": [
+    "Accounts receivable",
+    "Factoring",
+    "2,434,193.83",
+    ""
+   ]
+  }
+ ],
+ "cn_undertakings": [
+  {
+   "hash": "ceb285bce0c0",
+   "head": [
+    [
+     "Undertaking made on initial public offering or refinancing",
+     "HHC",
+     "Other",
+     "1.",
+     "Within six months before the price determination date for the non-public issuance of A Shares of the Company (the announcement date of the resolution of the second extraordinary meeting of the 10th session of the Board of Directors of the Company in 2021), HHC and its concert parties shall not reduce their shareholding in the Company.",
+     "9 August 2021",
+     "Long-term",
+     "In progress"
+    ],
+    [
+     "Undertaking made on initial public offering or refinancing",
+     "",
+     "",
+     "2.",
+     "HHC does not have any plan for the reduction its shareholding in the Company within six months after the completion of the non-public issuance of A Shares from the price determination date for the non-public issuance of A Shares.",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Undertaking made on initial public offering or refinancing",
+     "",
+     "",
+     "3.",
+     "HHC undertakes to strictly comply with the laws and regulations including the Securities Law of the People’s Republic of China, Management Measures on Takeover of Listed Companies and the relevant regulations of the stock exchanges of the places where the shares of HHC are listed in connection with any reduction in its shares and to perform relevant information disclosure obligations concerning any changes in rights and interests.",
+     "",
+     "",
+     ""
+    ]
+   ],
+   "header": [
+    "Undertaking",
+    "Party involved in undertaking",
+    "Type of undertaking",
+    "Details of undertaking",
+    "",
+    "Undertaking date",
+    "Term for undertaking",
+    "Particulars on the performance"
+   ],
+   "shape": [
+    8,
+    8
+   ],
+   "tail": [
+    "Undertaking made on initial public offering or refinancing",
+    "",
+    "",
+    "3.",
+    "When HHC and other enterprises controlled by HHC intend to carry out new business, investment and research that may compete with the principal business of the Company, HHC shall promptly notify the Company, and the Company will have priority to develop and participate in the project. HHC shall use best endeavors to ensure that the terms of relevant transactions are fair and reasonable and on normal commercial terms with independent third parties. HHC has the ability to fulfill the above commitments. The letter of commitment took effect from the time it was signed by HHC and shall remain valid during the period when HHC has control over the Company.",
+    "",
+    "",
+    ""
+   ]
+  }
+ ],
+ "nyse_balance_sheet_leaders": [
+  {
+   "hash": "8a0fd7fa7f9b",
+   "head": [
+    [
+     "Liabilities and Share Owners’ Equity",
+     "",
+     ""
+    ],
+    [
+     "Current liabilities:",
+     "",
+     ""
+    ],
+    [
+     "Accounts payable",
+     "1,142",
+     "1,437"
+    ]
+   ],
+   "header": [
+    "December 31,",
+    "2024",
+    "2023"
+   ],
+   "shape": [
+    27,
+    3
+   ],
+   "tail": [
+    "Total liabilities and share owners’ equity",
+    "8,654",
+    "9,669"
+   ]
+  }
+ ],
+ "nyse_exhibit_index": [
+  {
+   "hash": "fe0a89ea6702",
+   "head": [
+    [
+     "2.1",
+     "—",
+     "Agreement and Plan of Merger (filed as Exhibit 2.1 to O-I Glass, Inc.’s, Paddock Enterprises, LLC’s and Owens-Illinois Group, Inc.’s Form 8-K12B dated December 25, 2019, File Nos. 1-9576 and 1-10956, and incorporated herein by reference)."
+    ],
+    [
+     "3.1",
+     "—",
+     "Amended and Restated Certificate of Incorporation of O-I Glass, Inc. (filed as Exhibit 3.2 to O-I Glass, Inc.’s, Paddock Enterprises, LLC’s and Owens-Illinois Group, Inc.’s Form 8-K12B dated December 25, 2019, File Nos. 1-9576 and 1-10956, and incorporated herein by reference)."
+    ],
+    [
+     "3.2",
+     "—",
+     "Amended and Restated By-Laws of O-I Glass, Inc., (filed as Exhibit 3.1 to O- I Glass, Inc.’s Form 8-K dated December 6, 2022, File No. 1-9576, and incorporated herein by reference)."
+    ]
+   ],
+   "header": [
+    "Exhibit No.",
+    "",
+    "Document"
+   ],
+   "shape": [
+    10,
+    3
+   ],
+   "tail": [
+    "4.6",
+    "__",
+    "Amended and Restated Security Agreement, dated as of April 22, 2015, between Owens- Illinois Group, Inc., each of the direct and indirect subsidiaries of Owens-Illinois Group, Inc. signatory thereto, and Deutsche Bank AG, New York Branch, as Collateral Agent (as defined therein) (filed as Exhibit 4.3 to Owens-Illinois Group, Inc.’s Form 8-K dated April 22, 2015, File No. 33-13061, and incorporated herein by reference)."
+   ]
+  }
+ ],
+ "nyse_toc_leaders": [
+  {
+   "hash": "de5219a74749",
+   "head": [
+    [
+     "ITEM 1. BUSINESS",
+     "1"
+    ],
+    [
+     "ITEM 1A. RISK FACTORS",
+     "9"
+    ],
+    [
+     "ITEM 1B. UNRESOLVED STAFF COMMENTS",
+     "22"
+    ]
+   ],
+   "header": [
+    "PART I",
+    "1"
+   ],
+   "shape": [
+    30,
+    2
+   ],
+   "tail": [
+    "EXHIBITS",
+    "110"
+   ]
+  }
+ ],
+ "tsla_exhibit_index": [
+  {
+   "hash": "49691d21d0ef",
+   "head": [
+    [
+     "4.38",
+     "Sixty-First Supplemental Indenture, dated as of May 26, 2015, by and between SolarCity and the Trustee, related to SolarCity’s 4.70% Solar Bonds, Series 2015/C44-10.",
+     "8-K(1)",
+     "001-35758",
+     "4.4",
+     "May 26, 2015",
+     ""
+    ],
+    [
+     "4.39",
+     "Sixty-Second Supplemental Indenture, dated as of May 26, 2015, by and between SolarCity and the Trustee, related to SolarCity’s 5.45% Solar Bonds, Series 2015/C45-15.",
+     "8-K(1)",
+     "001-35758",
+     "4.5",
+     "May 26, 2015",
+     ""
+    ],
+    [
+     "4.40",
+     "Seventieth Supplemental Indenture, dated as of June 16, 2015, by and between SolarCity and the Trustee, related to SolarCity’s 4.70% Solar Bonds, Series 2015/C52-10.",
+     "8-K(1)",
+     "001-35758",
+     "4.4",
+     "June 16, 2015",
+     ""
+    ]
+   ],
+   "header": [
+    "Exhibit Number",
+    "Exhibit Description",
+    "Form",
+    "Incorporated by Reference File No.",
+    "Exhibit",
+    "Filing Date",
+    "Filed Herewith"
+   ],
+   "shape": [
+    11,
+    7
+   ],
+   "tail": [
+    "4.47",
+    "Ninety-First Supplemental Indenture, dated as of July 20, 2015, by and between SolarCity and the Trustee, related to SolarCity’s 5.45% Solar Bonds, Series 2015/C72-15.",
+    "8-K(1)",
+    "001-35758",
+    "4.6",
+    "July 21, 2015",
+    ""
+   ]
+  }
+ ],
+ "tsla_exhibit_wrapped_number": [
+  {
+   "hash": "5811390b0ae0",
+   "head": [
+    [
+     "4.66",
+     "One Hundred-and-Sixty-Third Supplemental Indenture, dated as of December 14, 2015, by and between SolarCity and the Trustee, related to SolarCity’s 4.70% Solar Bonds, Series 2015/C131- 10.",
+     "8-K(1)",
+     "001-35758",
+     "4.5",
+     "December 14, 2015",
+     ""
+    ],
+    [
+     "4.67",
+     "One Hundred-and-Sixty-Fourth Supplemental Indenture, dated as of December 14, 2015, by and between SolarCity and the Trustee, related to SolarCity’s 5.45% Solar Bonds, Series 2015/C132- 15.",
+     "8-K(1)",
+     "001-35758",
+     "4.6",
+     "December 14, 2015",
+     ""
+    ],
+    [
+     "4.68",
+     "One Hundred-and-Sixty-Eighth Supplemental Indenture, dated as of December 28, 2015, by and between SolarCity and the Trustee, related to SolarCity’s 4.70% Solar Bonds, Series 2015/C136- 10.",
+     "8-K(1)",
+     "001-35758",
+     "4.5",
+     "December 28, 2015",
+     ""
+    ]
+   ],
+   "header": [
+    "Exhibit Number",
+    "Exhibit Description",
+    "Form",
+    "Incorporated by Reference File No.",
+    "Exhibit",
+    "Filing Date",
+    "Filed Herewith"
+   ],
+   "shape": [
+    14,
+    7
+   ],
+   "tail": [
+    "10.6**",
+    "Form of Restricted Stock Unit Award Agreement under 2010 Equity Incentive Plan.",
+    "10-K",
+    "001-34756",
+    "10.7",
+    "March 1, 2017",
+    ""
+   ]
+  }
+ ],
+ "vinci_airports_network": [
+  {
+   "hash": "6c80cac43a85",
+   "head": [
+    [
+     "London Gatwick",
+     "UK",
+     "Freehold",
+     "42.8",
+     "-",
+     "50.01%",
+     "Yes",
+     "Full consolidation"
+    ],
+    [
+     "Edinburgh Airport",
+     "UK",
+     "Freehold",
+     "17.0",
+     "-",
+     "50.01%",
+     "Yes",
+     "Full consolidation"
+    ],
+    [
+     "Belfast International",
+     "UK",
+     "Freehold",
+     "6.7",
+     "2993",
+     "100%",
+     "Yes",
+     "Full consolidation"
+    ]
+   ],
+   "header": [
+    "Name",
+    "Country",
+    "Description",
+    "mpax in 2025",
+    "End of concession",
+    "VINCI share",
+    "Traffic risk",
+    "Consolidation"
+   ],
+   "shape": [
+    17,
+    8
+   ],
+   "tail": [
+    "Annecy Mont-Blanc",
+    "France",
+    "Concession",
+    "n.a.",
+    "2036",
+    "100%",
+    "Yes",
+    "Full consolidation"
+   ]
+  }
+ ],
+ "vinci_airports_network_q1": [
+  {
+   "hash": "f2f093907cf2",
+   "head": [
+    [
+     "London Gatwick",
+     "UK",
+     "Freehold",
+     "42.8",
+     "-",
+     "50%",
+     "Yes",
+     "Full consolidation"
+    ],
+    [
+     "Edinburgh Airport",
+     "UK",
+     "Freehold",
+     "17.0",
+     "-",
+     "50%",
+     "Yes",
+     "Full consolidation"
+    ],
+    [
+     "Belfast International",
+     "UK",
+     "Freehold",
+     "6.7",
+     "2993",
+     "100%",
+     "Yes",
+     "Full consolidation"
+    ]
+   ],
+   "header": [
+    "Name",
+    "Country",
+    "Description",
+    "mpax in 2025",
+    "End of concession",
+    "VINCI share",
+    "Traffic risk",
+    "Consolidation"
+   ],
+   "shape": [
+    17,
+    8
+   ],
+   "tail": [
+    "Annecy Mont-Blanc",
+    "France",
+    "Concession",
+    "n.a.",
+    "2037",
+    "100%",
+    "Yes",
+    "Full consolidation"
+   ]
+  }
+ ],
+ "vinci_airports_pl_band": [
+  {
+   "hash": "41a7edc95a32",
+   "head": [
+    [
+     "Revenue",
+     "4,796",
+     "4,526",
+     "+6.0%",
+     "+270"
+    ],
+    [
+     "o/w Aero",
+     "3,259",
+     "3,108",
+     "+4.8%",
+     "+151"
+    ],
+    [
+     "o/w Non-Aero",
+     "1,537",
+     "1,417",
+     "+8.4%",
+     "+120"
+    ]
+   ],
+   "header": [
+    "(in € millions)",
+    "FY 2025",
+    "FY 2024",
+    "Δ 2025/2024",
+    "Δ (€m)"
+   ],
+   "shape": [
+    11,
+    5
+   ],
+   "tail": [
+    "Net income attributable to owners of the parent",
+    "1,140",
+    "947",
+    "+20%",
+    "+193"
+   ]
+  }
+ ],
+ "vinci_airports_pl_q1": [
+  {
+   "hash": "0f5c98327a29",
+   "head": [
+    [
+     "Revenue",
+     "4,796",
+     "4,526",
+     "+6.0%",
+     "+270"
+    ],
+    [
+     "o/w Aero",
+     "3,259",
+     "3,108",
+     "+4.8%",
+     "+151"
+    ],
+    [
+     "o/w Non-Aero",
+     "1,537",
+     "1,417",
+     "+8.4%",
+     "+120"
+    ]
+   ],
+   "header": [
+    "(in € millions)",
+    "FY 2025",
+    "FY 2024",
+    "Δ 2025/2024",
+    "Δ (€m)"
+   ],
+   "shape": [
+    11,
+    5
+   ],
+   "tail": [
+    "Net income attributable to owners of the parent",
+    "1,140",
+    "947",
+    "+20.4%",
+    "+193"
+   ]
+  }
+ ],
+ "vinci_capital_employed": [
+  {
+   "hash": "b078029ec4a3",
+   "head": [
+    [
+     "Non-current assets – Concessions",
+     "49,323",
+     "48,842",
+     "48,901",
+     "+422"
+    ],
+    [
+     "Non-current assets – Energy Solutions, Construction and misc.",
+     "30,183",
+     "28,967",
+     "27,568",
+     "+2,614"
+    ],
+    [
+     "WCR, provisions and other current assets & liabilities",
+     "(17,869)",
+     "(19,653)",
+     "(15,372)",
+     "-2,497"
+    ]
+   ],
+   "header": [
+    "(in € millions)",
+    "30 Jun. 2026",
+    "31 Dec. 2025",
+    "30 Jun. 2025",
+    "Δ 30 Jun. 26 /30 Jun. 25"
+   ],
+   "shape": [
+    14,
+    5
+   ],
+   "tail": [
+    "Net financial debt / Ebitda* multiple",
+    "1.6x",
+    "1.4x",
+    "1.8x",
+    ""
+   ]
+  }
+ ],
+ "vinci_cashflow": [
+  {
+   "hash": "09f470fbe6bc",
+   "head": [
+    [
+     "Ebitda",
+     "6,405",
+     "6,129",
+     "13,507"
+    ],
+    [
+     "Change in WCR* and current provisions",
+     "(1,856)",
+     "(1,863)",
+     "2,496"
+    ],
+    [
+     "Income taxes paid",
+     "(1,195)",
+     "(1,211)",
+     "(3,005)"
+    ]
+   ],
+   "header": [
+    "in € millions",
+    "H1 2026",
+    "H1 2025",
+    "FY 2025"
+   ],
+   "shape": [
+    22,
+    4
+   ],
+   "tail": [
+    "Change in net financial debt",
+    "(3,375)",
+    "(2,921)",
+    "1,340"
+   ]
+  }
+ ],
+ "vinci_divisional_fy": [
+  {
+   "hash": "5d22ab9d0211",
+   "head": [
+    [
+     "Concessions",
+     "300",
+     "216",
+     "+84",
+     "439"
+    ],
+    [
+     "o/w VINCI Airports*",
+     "247",
+     "192",
+     "+55",
+     "380"
+    ],
+    [
+     "o/w VINCI Autoroutes",
+     "15",
+     "11",
+     "+4",
+     "23"
+    ]
+   ],
+   "header": [
+    "in € millions",
+    "H1 2026",
+    "H1 2025",
+    "Δ 2026/2025",
+    "FY 2025"
+   ],
+   "shape": [
+    15,
+    5
+   ],
+   "tail": [
+    "Operating CAPEX (net of disposals)",
+    "1,218",
+    "1,317",
+    "-99",
+    "2,832"
+   ]
+  }
+ ],
+ "vinci_divisional_lfl": [
+  {
+   "hash": "ea8f7454a021",
+   "head": [
+    [
+     "Concessions*",
+     "5,833",
+     "5,748",
+     "+1.5%",
+     "+2.7%"
+    ],
+    [
+     "o/w VINCI Airports",
+     "2,294",
+     "2,253",
+     "+1.8%",
+     "+5.3%"
+    ],
+    [
+     "o/w VINCI Autoroutes",
+     "3,149",
+     "3,171",
+     "-0.7%",
+     "-0.7%"
+    ]
+   ],
+   "header": [
+    "in € millions",
+    "H1 2026",
+    "H1 2025",
+    "Δ 2026/2025 Actual",
+    "Like-for-like"
+   ],
+   "shape": [
+    13,
+    5
+   ],
+   "tail": [
+    "Total revenue*",
+    "35,597",
+    "34,852",
+    "+2.1%",
+    "+1.3%"
+   ]
+  }
+ ],
+ "vinci_ebitda_pct_columns": [
+  {
+   "hash": "b4296a9d2ced",
+   "head": [
+    [
+     "Concessions",
+     "4,016",
+     "68.9%",
+     "3,869",
+     "67.3%",
+     "+147"
+    ],
+    [
+     "o/w VINCI Airports",
+     "1,437",
+     "62.6%",
+     "1,406",
+     "62.4%",
+     "+31"
+    ],
+    [
+     "o/w VINCI Autoroutes",
+     "2,376",
+     "75.5%",
+     "2,323",
+     "73.3%",
+     "+53"
+    ]
+   ],
+   "header": [
+    "in € millions",
+    "H1 2026",
+    "% of revenue*",
+    "H1 2025",
+    "% of revenue*",
+    "Δ 2026/2025"
+   ],
+   "shape": [
+    13,
+    6
+   ],
+   "tail": [
+    "Ebitda",
+    "6,405",
+    "18.0%",
+    "6,129",
+    "17.6%",
+    "+276"
+   ]
+  }
+ ],
+ "vinci_highways_traffic": [
+  {
+   "hash": "189d89e169b9",
+   "head": [
+    [
+     "Total fully consolidated subsidiaries",
+     "",
+     ""
+    ],
+    [
+     "Lima Expresa (Peru)",
+     "826",
+     "+1.9%"
+    ],
+    [
+     "Rion-Antirionbridge (Greece)",
+     "16",
+     "+1.3%"
+    ]
+   ],
+   "header": [
+    "Traffic (in millions of km )",
+    "FY 2025",
+    "Change FY 25/ FY 24"
+   ],
+   "shape": [
+    13,
+    3
+   ],
+   "tail": [
+    "Others**",
+    "1,637",
+    "+0.6%"
+   ]
+  }
+ ],
+ "vinci_income_statement": [
+  {
+   "hash": "b536e6342383",
+   "head": [
+    [
+     "Operating income from ordinary activities (Ebit)",
+     "4,363",
+     "4,140",
+     "+223",
+     "+5.4%"
+    ],
+    [
+     "% of revenue",
+     "12.3%",
+     "11.9%",
+     "",
+     ""
+    ],
+    [
+     "Share-based payment expense (IFRS 2)",
+     "(356)",
+     "(377)",
+     "+20",
+     ""
+    ]
+   ],
+   "header": [
+    "(in € millions)",
+    "H1 2026",
+    "H1 2025",
+    "Δ (€m)",
+    "Δ 2026/2025"
+   ],
+   "shape": [
+    14,
+    5
+   ],
+   "tail": [
+    "Earnings per share (in €)****",
+    "3.70",
+    "3.34",
+    "+0.36",
+    "+11%"
+   ]
+  }
+ ],
+ "vinci_segment_total_column": [
+  {
+   "hash": "fe6889836206",
+   "head": [
+    [
+     "Revenue (1)",
+     "5,833",
+     "14,573",
+     "15,456",
+     "(264)",
+     "35,597"
+    ],
+    [
+     "Concession subsidiaries’ works revenue (24) (2)",
+     "466",
+     "-",
+     "-",
+     "",
+     "443"
+    ],
+    [
+     "Total revenue",
+     "6,299",
+     "14,573",
+     "15,456",
+     "(288)",
+     "36,039"
+    ]
+   ],
+   "header": [
+    "(in € millions)",
+    "Concessions VINCI Autoroutes VINCI Airports Other concessions",
+    "Energy Solutions VINCI Energies Cobra IS",
+    "Construction VINCI Construction VINCI Immobilier",
+    "Holding companies and eliminations",
+    "Total"
+   ],
+   "shape": [
+    14,
+    6
+   ],
+   "tail": [
+    "(4) Repayment of lease liabilities",
+    "(20)",
+    "(254)",
+    "(189)",
+    "(1)",
+    "(464)"
+   ]
+  }
+ ]
+}

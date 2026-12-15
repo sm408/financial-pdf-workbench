@@ -14,8 +14,16 @@ def _inside(inner, outer, tol=2):
     return outer[0] - tol <= cx <= outer[2] + tol and outer[1] - tol <= cy <= outer[3] + tol
 
 
+_LEADERS = re.compile(r"(?:\s*[.·…_]){3,}\s*$|^(?:\s*[.·…_]){3,}\s*")
+
+
+def _strip_leaders(text):
+    """Remove dot leaders ("Accounts payable . . . . . .") that connect a label to its figures; a cell of only dots becomes empty."""
+    return _LEADERS.sub("", text).strip()
+
+
 def _clean_table(rows, return_keep=False):
-    rows = [[(c or "").replace("\n", " ").strip() for c in r] for r in rows]
+    rows = [[_strip_leaders((c or "").replace("\n", " ").strip()) for c in r] for r in rows]
     alive = [i for i, r in enumerate(rows) if any(r)]
     rows = [rows[i] for i in alive]
     if not rows:
@@ -97,6 +105,90 @@ def _merge_wrapped_labels(rows, styles=None):
         if styles:
             ost.append(styles[i])
     return out, ost
+
+
+_HEAD_LABELS = re.compile(r"^(?:particulars|items?|description|category|name|details?|notes?|no\.?|number)$", re.I)
+
+
+def _is_figure_row(r):
+    return any(_FIGURE.match(c.strip()) and not re.fullmatch(r"(?:19|20)\d{2}", c.strip()) for c in r[1:] if c.strip())
+
+
+def _collapse_header(rows, styles=None, max_rows=5):
+    """Join a header printed over several grid rows into one row.
+
+    Gridded tables often stack a header ("Gains or losses" / "related to" / "derecognition") over 2-5 rows, bottom-aligned, with
+    merged cells repeating text.  The header block is the leading run of rows that hold no figures (years and dates are fine);
+    it ends at the first figure row.  A label-only row ("Borrowings") ends the block unless it is a header word ("Particulars").
+    Each column keeps its distinct non-empty texts, top to bottom.  Returns (rows, styles); unchanged when there is no multi-row block.
+    """
+    n = 0
+    for r in rows[:max_rows + 1]:
+        if _is_figure_row(r):
+            break
+        cells = [c.strip() for c in r if c.strip()]
+        if not cells:
+            n += 1
+            continue
+        if n and not any(c.strip() for c in r[1:]) and not _HEAD_LABELS.match(cells[0]):
+            break                                              # a section heading, not more header
+        n += 1
+    else:
+        return rows, styles                                    # no figure row at all: a text table, nothing to collapse
+    if n < 2 or n > max_rows or n >= len(rows):
+        return rows, styles
+    head = []
+    for j in range(len(rows[0])):
+        seen, parts = set(), []
+        for r in rows[:n]:
+            t = re.sub(r"\s+", " ", r[j]).strip()
+            if t and t.lower() not in seen:
+                seen.add(t.lower())
+                parts.append(t)
+        head.append(" ".join(parts))
+    return [head] + rows[n:], ([styles[0]] + styles[n:] if styles else styles)
+
+
+def _merge_continuation_rows(rows, styles=None):
+    """Wrapped cell text and two-line records arrive as extra rows: join them to the row above.
+
+    A body row continues the previous one when it holds no figures and either
+    * its first cell is empty or repeats the previous label, and every non-empty cell sits in a column where the previous row
+      has text ("No. 60, Zi Gao" under "Lu Zuzi [2021]"; an exhibit's description wrapping onto "10." for "...C44-10."), or
+    * it has at least two cells, its label included, all in columns where the previous row has text and the previous row
+      carries figures (the English name under a Chinese one: "Hualu Holdings" / "ordinary shares").
+    Section headings (a lone label) are never joined.  Returns (rows, styles).
+    """
+    out, ost = [rows[0]], [styles[0]] if styles else None
+    for i, r in enumerate(rows[1:], 1):
+        p = out[-1]
+        cells = [j for j, c in enumerate(r) if c.strip()]
+        lab, plab = r[0].strip(), p[0].strip()
+        repeat = bool(lab) and lab == plab
+        text_cols = all(p[j].strip() and not _FIGURE.match(p[j].strip()) for j in cells if j)
+        cont = False
+        if len(out) > 1 and cells and text_cols and any(j for j in cells):
+            if repeat:
+                cont = True                                                   # same record number: whatever follows is its wrapped text
+            elif not lab:
+                cont = True                                                   # (text_cols: the cells land on text, so even "10." is wrapped text)
+            else:
+                cont = len(cells) >= 2 and _is_figure_row(p) and not any(_FIGURE.match(c.strip()) for c in r[1:] if c.strip()) and all(p[j].strip() for j in cells)
+        if cont:
+            for j in cells:
+                if j or not repeat:
+                    p[j] = f"{p[j].strip()} {r[j].strip()}".strip() if j else (f"{plab} {lab}".strip() if not repeat else p[j])
+            continue
+        out.append(r)
+        if styles:
+            ost.append(styles[i])
+    return out, ost
+
+
+def _figure_share(rows):
+    """Share of body cells (label column excluded) that are figures; ~0 for exhibit lists, 1 for statements."""
+    cells = [c.strip() for r in rows[1:] for c in r[1:] if c.strip()]
+    return sum(bool(_FIGURE.match(c)) for c in cells) / len(cells) if len(cells) >= 8 else 1.0
 
 
 def _numeric_ratio(rows):
