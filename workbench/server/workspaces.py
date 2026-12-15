@@ -17,7 +17,7 @@ def workspaces():
     """List workspaces with document counts."""
     return db.q("""SELECT w.id, w.name, w.created, COUNT(d.id) AS docs,
                    SUM(d.status IN ('queued','parsing')) AS active
-                   FROM workspaces w LEFT JOIN documents d ON d.ws = w.id GROUP BY w.id ORDER BY w.id""")
+                   FROM workspaces w LEFT JOIN documents d ON d.ws = w.id WHERE w.name <> 'Quick scan' GROUP BY w.id ORDER BY w.id""")
 
 
 @app.post("/api/workspaces")

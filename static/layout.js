@@ -44,12 +44,16 @@ const Layout = (() => {
     const w = $("#lwrap", root); w.innerHTML = `<img alt="page ${page}" src="/api/docs/${docId}/page/${page}.png?zoom=2.2"><svg></svg>`;
     img = $("img", w); svg = $("svg", w);
     img.onload = () => draw(); if (img.complete) draw();
+    new ResizeObserver(() => draw()).observe(img);          // a scrollbar or window resize changes the image size: redraw at the new scale
     svg.onpointerdown = down; svg.ondblclick = dbl; markTool();
   }
   const k = () => img.clientWidth / L.width;
   const el = (name, attrs) => { const e = document.createElementNS(NS, name); for (const [a, v] of Object.entries(attrs)) e.setAttribute(a, v); return e; };
   function draw() {
-    if (!svg || !L) return; svg.innerHTML = ""; const s = k(); svg.setAttribute("viewBox", `0 0 ${img.clientWidth} ${img.clientHeight}`);
+    if (!svg || !L) return; svg.innerHTML = ""; const s = k();
+    // the overlay must be exactly the image's box: size it from the image (not from the wrapper, which a grid may stretch) and never letterbox
+    svg.style.width = img.clientWidth + "px"; svg.style.height = img.clientHeight + "px";
+    svg.setAttribute("viewBox", `0 0 ${img.clientWidth} ${img.clientHeight}`); svg.setAttribute("preserveAspectRatio", "none");
     for (const d of L.deleted || []) svg.appendChild(el("rect", { class: "bx", x: d[0] * s, y: d[1] * s, width: (d[2] - d[0]) * s, height: (d[3] - d[1]) * s, style: "fill:rgba(240,101,101,.15);stroke:#f06565" }));
     L.tables.forEach((t, i) => {
       const [x0, y0, x1, y1] = t.bbox, on = i === cur; if (!on) { svg.appendChild(el("rect", { class: "bx", x: x0 * s, y: y0 * s, width: (x1 - x0) * s, height: (y1 - y0) * s, opacity: .35 })); return; }

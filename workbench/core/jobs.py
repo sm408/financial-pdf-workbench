@@ -177,8 +177,12 @@ def _run(doc_id):
             json.dump(res, f)
         s = res["stats"]
         try:
+            if db.q("SELECT 1 FROM workspaces WHERE id=? AND name='Quick scan'", (d["ws"],)):
+                raise LookupError("scratch document")           # Quick-scan pages are not companies: keep them out of Entities and search
             from workbench.api import entities as entities_api
             entities_api.index_document(doc_id, res)
+        except LookupError:
+            pass
         except Exception as e:  # indexing must never fail a parse
             db.log(f"{name}: could not index entity ({e})", "warn", "log", doc_id, d["ws"])
         db.ex("UPDATE documents SET status='done', pages=?, done_pages=?, tables=?, images=?, texts=?, confidence=?, finished=? WHERE id=?",

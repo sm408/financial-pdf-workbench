@@ -98,12 +98,20 @@ def build(result, entity=None, check=True, corrections=None, geometry=False):
 PARENT_HEAD = re.compile(r"^(\d{1,3})\.\s*(?:INFORMASI KEUANGAN ENTITAS INDUK|(?:SUPPLEMENTAL |CONDENSED )?FINANCIAL INFORMATION OF (?:THE )?PARENT|PARENT(?: COMPANY| ENTITY)?(?: ONLY)? FINANCIAL)", re.I)
 
 
+def _right_of(a, t):
+    """True if table t starts to the right of where table a ends on the same page (the other half of a spread)."""
+    ca, ct = (a.get("crops") or [{}])[-1].get("bbox"), (t.get("crops") or [{}])[0].get("bbox")
+    return bool(ca and ct) and ct[0] >= ca[2] - 8
+
+
 def merge_continuations(tables):
     """A statement printed over several pages is one table: '(continued)' pages, or an untitled page whose columns repeat the balance sheet's."""
     out = []
     for t in tables:
         a = out[-1] if out else None
-        why = _continues(a, t) if a and a["statement"] != "table" and t["page"] == a["pages"][-1] + 1 else None
+        nxt = bool(a) and t["page"] == a["pages"][-1] + 1
+        right = bool(a) and t["page"] == a["pages"][-1] and _right_of(a, t)       # the facing page of a double-page spread
+        why = _continues(a, t) if a and a["statement"] != "table" and (nxt or right) else None
         if why:
             _append(a, t, why)
             continue

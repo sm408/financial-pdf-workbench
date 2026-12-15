@@ -93,10 +93,11 @@ async function fromDrop(dt) {
   for (const e of ents) await walk(e, ""); return out;
 }
 let dragN = 0;
-addEventListener("dragenter", e => { if (e.dataTransfer?.types?.includes("Files")) { dragN++; $("#drop").classList.add("on"); } });
+const onScanPage = () => document.querySelector(".app")?.dataset.page === "scan";   // the Scan page handles its own drops
+addEventListener("dragenter", e => { if (!onScanPage() && e.dataTransfer?.types?.includes("Files")) { dragN++; $("#drop").classList.add("on"); } });
 addEventListener("dragleave", () => { if (--dragN <= 0) { dragN = 0; $("#drop").classList.remove("on"); } });
 addEventListener("dragover", e => e.preventDefault());
-addEventListener("drop", async e => { e.preventDefault(); dragN = 0; $("#drop").classList.remove("on"); upload(await fromDrop(e.dataTransfer)); });
+addEventListener("drop", async e => { if (onScanPage()) { dragN = 0; $("#drop").classList.remove("on"); return; } e.preventDefault(); dragN = 0; $("#drop").classList.remove("on"); upload(await fromDrop(e.dataTransfer)); });
 
 /* ---------- sidebar tree ---------- */
 function buildTree(docs) {
@@ -277,9 +278,9 @@ const BLK = {};
 function go(page) {
   const app = document.querySelector(".app"); app.dataset.page = page; store.set("page", page);
   $$("#topnav [data-page]").forEach(b => b.classList.toggle("on", b.dataset.page === page));
-  $("#v-home").hidden = page !== "home"; $("#v-entities").hidden = page !== "entities"; $("#v-pipeline").hidden = page !== "pipeline"; $("#v-apidata").hidden = page !== "apidata";
+  $("#v-home").hidden = page !== "home"; $("#v-entities").hidden = page !== "entities"; $("#v-pipeline").hidden = page !== "pipeline"; $("#v-apidata").hidden = page !== "apidata"; $("#v-scan").hidden = page !== "scan";
   if (page === "home") Home.mount($("#v-home"));
-  if (page === "entities") Entities.mount($("#v-entities")); if (page === "pipeline") Pipeline.mount($("#v-pipeline")); if (page === "apidata") ApiData.mount($("#v-apidata"));
+  if (page === "entities") Entities.mount($("#v-entities")); if (page === "pipeline") Pipeline.mount($("#v-pipeline")); if (page === "apidata") ApiData.mount($("#v-apidata")); if (page === "scan") Scan.mount($("#v-scan"));
 }
 $("#topnav").onclick = e => { const b = e.target.closest("[data-page]"); if (b) go(b.dataset.page); };
 async function openDocAnywhere(id) {   // from Entities / Pipeline: switch to the document's workspace and open it in the Library

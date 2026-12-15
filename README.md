@@ -30,6 +30,7 @@ Scanned pages need **Tesseract** (default `C:\Program Files\Tesseract-OCR`, over
 | **Library** | Workspaces, folders, queue with per-page progress, history, logs. Open a document: **Finance** (structured tables, editing, checks, *Verify*), **Parsed** (regions over the page image), **Meta**. |
 | **Entities** | One company, every filing: statements merged across years, restatements flagged, Excel master workbook. |
 | **Pipeline** | Ticker → catalog of annual / interim / earnings / proxy reports → download → parse. Settings hold your SEC contact. |
+| **Scan** | Drop (or paste) a PDF or image, pick a page, get its tables and text, draw table areas if needed, export Markdown / Excel / CSV / JSON. Nothing is added to the library. |
 | **Tinkerer** (`/tinkerer`) | PDF page organiser and tools. |
 | **Search** (`Ctrl+K`) | Lines, tables, documents and commands. |
 

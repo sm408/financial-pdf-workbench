@@ -8,7 +8,7 @@ from .tables import _periods
 
 
 def _continues(a, b):
-    if b["statement"] not in ("table", a["statement"]) or (b["title"] and not b["continued"]):
+    if b["statement"] not in ("table", a["statement"]) or (b["title"] and not b["continued"] and b["title"] != a["title"]):
         return False                                            # a differently titled statement starts here
     ka, kb = [c["key"] for c in a["columns"]], [c["key"] for c in b["columns"]]
     if not ka or not kb or (set(ka) != set(kb) and len(ka) != len(kb)):

@@ -19,6 +19,9 @@ Base URL `http://localhost:8765`. JSON everywhere; errors are `{"detail": "..."}
 | POST | `/api/docs/{id}/cancel` | kills the pool immediately |
 | DELETE | `/api/docs/{id}` | delete document, files and index rows |
 | PATCH | `/api/docs/{id}/entity` | `{entity}` assign a company (kept on re-parse) |
+| POST | `/api/scan/upload` | multipart `file` (PDF or image) + `ocr_lang`: store a scratch copy, returns `{id, pages}` |
+| POST | `/api/scan/{id}/scan` | `{page, ocr_lang}`: cut that page into its own scratch document and parse it; poll `/api/docs/{id}` then read `/result` |
+| DELETE | `/api/scan/{id}` | remove a scratch document |
 | GET | `/api/queue` | queue state with live per-page progress |
 | GET | `/api/logs` | log entries; filters `level`, `stage` (processing/ocr/text/image/table/parsed), `doc`, `page`, `q` (text search), `days` (0 = all), `after` (id, for tailing), `limit` |
 | GET | `/api/logs/stats` | count, estimated size, time span and per-level / per-stage counts for the same filters |

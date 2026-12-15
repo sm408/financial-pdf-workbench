@@ -34,6 +34,14 @@ def _ocr_page(page, lang="eng"):
 SPREAD_MIN_WIDTH = 1100        # pt: A3 landscape (1191) / tabloid (1224) double pages; slides and A4 landscape are far narrower
 
 
+def _scale_override(ov, k):
+    """A drawn layout (page coordinates) expressed in the coordinates of the OCR copy of the page (k times larger)."""
+    if not ov or abs(k - 1) < 1e-6:
+        return ov
+    sc = lambda v: None if v is None else [round(x * k, 1) for x in v]
+    return {"tables": [{**t, "bbox": sc(t.get("bbox")), "cols": sc(t.get("cols")) or [], "rows": sc(t.get("rows"))} for t in (ov.get("tables") or [])]}
+
+
 def _is_spread(page):
     """A double-page spread: wide, landscape, nothing printed across the centre line and text on both halves."""
     r = page.rect
@@ -86,7 +94,7 @@ def _parse_page(page, ocr=True, scanned=False, ocr_lang="eng", override=None):
     if not scanned and ocr and len(page.get_text().strip()) < 20:
         try:
             odoc = _ocr_page(page, ocr_lang)
-            res = _parse_page(odoc[0], ocr=False, scanned=True)
+            res = _parse_page(odoc[0], ocr=False, scanned=True, override=_scale_override(override, odoc[0].rect.width / page.rect.width))
             sx, sy = page.rect.width / res["width"], page.rect.height / res["height"]
             for blk in res["blocks"]:
                 x0, y0, x1, y1 = blk["bbox"]

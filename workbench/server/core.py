@@ -10,6 +10,7 @@ from workbench.api import finance as finance_api
 from workbench.api import ingest as ingest_api
 from workbench.api import insights as insights_api
 from workbench.api import platform as export_api
+from workbench.api import scan as scan_api
 from workbench.api import tools as tools_api
 
 
@@ -32,3 +33,4 @@ app.include_router(entities_api.router)
 app.include_router(ingest_api.router)
 app.include_router(insights_api.router)
 app.include_router(export_api.router)
+app.include_router(scan_api.router)

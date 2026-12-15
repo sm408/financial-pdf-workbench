@@ -49,6 +49,16 @@ Every change is a *correction*: it is validated at once, stored on the server, r
 
 `/tinkerer`: drag pages to reorder, rotate, delete, merge several PDFs, split, unlock, protect. **Save** overwrites the document (the old file is kept as a version); **Save as** creates a new document. Versions can be restored.
 
+## Quick scan
+
+Open **Scan** in the top bar. Drop a PDF or an image (or paste a screenshot with Ctrl+V). A single page or an image is scanned immediately; for a PDF, click the page you want
+in the thumbnail strip. The page is read with the normal parser (OCR for images and scans, language selectable) and you see the page with its detected regions next to the tables
+and the text. If a table is wrong or missing, **Draw / fix areas** opens the layout editor on that page (draw the table area, move / add / delete column and row lines, Apply);
+**Rescan** forgets your drawing. **Export** gives Markdown, Excel (one sheet per table), CSV or JSON of the page. Scratch files live in a hidden workspace and are deleted after 7 days.
+
+In the layout editor the blue lines are column boundaries, green lines row boundaries and the dashed box the table area. The default lines are placed in the white gaps between columns
+(never through a header); on images and scans they are computed from the OCR text.
+
 ## Logs and confidence
 
 **Logs** (tab next to Queue and History) show what the parser found on every page as it works: *processing* → *ocr* → *text* detected → *image* detected → *table* detected → *parsed*.
