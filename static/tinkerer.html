@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Tinkerer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='1' width='12' height='14' rx='2' fill='%23f5a524'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><span class="logo" style="background:var(--warn)" data-i="pencil"></span><b>PDF Tinkerer</b><span class="muted">reorder · merge · split · unlock</span></div>
+    <div class="grow"></div>
+    <a class="btn sm" href="/" title="Back to the parsing workbench">← Workbench</a>
+    <button class="ib" id="theme" title="Toggle theme" data-i="moon"></button>
+  </header>
+
+  <aside class="side">
+    <div class="side-actions">
+      <button class="btn primary" id="openBtn"><span data-i="upload"></span>Open PDFs</button>
+      <input id="fileIn" type="file" accept="application/pdf,.pdf" multiple hidden>
+      <select id="wsSel" style="flex-basis:100%" title="Library: documents in your workspaces"></select>
+    </div>
+    <div class="search"><span class="ic muted" data-i="search"></span><input id="search" placeholder="Filter" autocomplete="off"></div>
+    <div class="tree" id="list"></div>
+    <div class="muted" style="padding:8px 14px;font-size:12px">Tick PDFs to merge them. Files opened here are stored but <b>not parsed</b> unless you ask.</div>
+  </aside>
+
+  <main class="main">
+    <div class="dhead" id="head"></div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="pages" class="on"><span data-i="file"></span>Pages</button>
+      <button data-tab="merge"><span data-i="layers"></span>Merge</button>
+      <button data-tab="split"><span data-i="list"></span>Split</button>
+      <button data-tab="security"><span data-i="alert"></span>Security</button>
+    </nav>
+    <section class="pane" id="pane" style="padding:0"></section>
+  </main>
+
+  <footer class="status"><span class="dot ok"></span><span id="sText">Ready</span><span class="grow"></span><span id="sStats"></span></footer>
+</div>
+<div class="drop" id="drop"><div><span data-i="upload"></span><p>Drop PDFs to open them in the Tinkerer</p></div></div>
+<div class="toasts" id="toasts"></div>
+<div class="modal" id="modal" hidden><div class="card">
+  <h3 id="mTitle"></h3><p id="mText"></p><input id="mInput" hidden maxlength="80">
+  <div class="row"><button class="btn" id="mCancel">Cancel</button><button class="btn primary" id="mOk">OK</button></div>
+</div></div>
+<script src="/static/common.js"></script>
+<script src="/static/pages.js"></script>
+<script src="/static/tinkerer.js"></script>
+</body>
+</html>

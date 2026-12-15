@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Local state and generated output (see README "Repository layout")
+data/
+logs/
+exports/
+ss/
+
+# Secrets for the OmniRoute worker (see tasks/README.md)
+.omniroute.env
+
+# Local Claude Code settings
+.claude/

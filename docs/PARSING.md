@@ -1,0 +1,37 @@
+# Parsing
+
+## Page level
+
+1. Text layer present → read words with positions. Otherwise OCR (Tesseract; RapidOCR for CJK when installed) → a searchable one-page PDF that is parsed the same way.
+2. Regions: heading / text / header_footer / table / image, with bounding boxes.
+3. Tables: PyMuPDF's detector proposes grids (ruled "lines" strategy, or text alignment); the **statement builder** then rebuilds the columns from the words themselves, because detector columns are unreliable on financial statements.
+
+## Statement builder (`parser._numeric_layout`)
+
+* **Label limit**: left edge of the first figure column; everything left is label.
+* **Figure clustering** by the edge that is stable (right edge for right-aligned numbers) → columns; `$`, `%`, `)` fold into their figure.
+* **Rows**: PyMuPDF row bands normally. If a band carries two or more printed figure lines (no row rules), rows are rebuilt from the *lines* (`_line_rows`): a figure line is a row; label-only lines directly above it join it when they continue it (next line starts lower-case, previous ends in a connector such as *dan / of / and*, or ends with `/`); consecutive bold upper-case heading lines form one heading; text only on the right (the second-language label) attaches to the figure line below.
+* **Headers**: header words above the first figure row are grouped into leaf phrases (one per column), spanning phrases ("Year Ended December 31,") and run-centred phrases; each column gets a path of up to 4 header levels (`header_paths`). The page's own title block (company, statement title, "(continued)", units line) is stripped later in `structure.clean_pieces`.
+* **Text columns** (notes, second-language labels) are clustered by whichever edge gives fewer columns (right-aligned English labels have ragged left edges).
+* **Row styles**: label indent and bold per row → hierarchy levels 1–4.
+* **Units, currency, statement type** from the title block and nearby text (`workbench/finance/financial.py`).
+
+## Structure level (`structure.build_table`)
+
+* Column headers → periods (`FY2024`, `Q2-2024`, ISO date for balance-sheet instants, `2024-vs-2023:abs|pct` for change columns). Columns without a date are *attributes* (Notes) — except in equity statements, where they are **components** (`c:<slug>`).
+* A column of short note references (`2g`, `44b`, `27`) is always the **Notes** attribute, whatever its header.
+* A trailing text column is the **second-language label** (`label_alt`); concept matching sees `label / label_alt`.
+* **Wrapped labels** that survived (`Saldo per 1 Januari 2025/` + `31 Desember 2024`, `LIABILITAS JANGKA` + `PENDEK`) are merged.
+* **Bilingual parent header**: a phrase printed once above several period columns is attached to all of them.
+* **Levels** from indent + bold; totals re-parented when they equal the lines of a shallower ancestor (cash-flow totals share the indent of their lines); an unlabeled figure line that equals the lines above it is a **Subtotal**.
+* **Wide equity statements**: right-aligned figures fall into other grid columns than their wrapped headings. The k-th figure of each row is paired with the k-th heading group (`_pack_equity`).
+
+## Document level
+
+* **Continuation merge** (`merge_continuations`): `(continued)` / `(lanjutan)` pages, or an untitled page whose columns repeat an *open* balance sheet's (no "total liabilities and equity" yet), are appended to the statement they continue; a repeated top row is dropped; concepts are recomputed under the statement's type. Table `pages` lists all pages.
+* **Basis**: `consolidated` (default) or `parent` — from the table title, or from the report section ("50. FINANCIAL INFORMATION OF THE PARENT …") until the next numbered section. Parent statements get ids like `ENTITY.CF.parent`.
+* **Stray statements** are demoted to ordinary tables: statement-titled tables without figure columns, or second hits of the same statement whose title is not a statement title (notes such as "activities that do not affect cash flows").
+
+## Known limits
+
+Merged cells are flattened; scanned ruled grids drawn as raster images are not detected as grids (aligned text is); notes-to-accounts tables are text-heavy and parsed generically; equity tables with less than three heading groups are kept as plain tables.

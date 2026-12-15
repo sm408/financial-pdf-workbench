@@ -1,0 +1,6 @@
+# Optional components (see docs/OPERATIONS.md)
+playwright          # SEC HTML filings -> PDF, IR crawling, UI tests   (then: playwright install chromium)
+psutil              # benchmarks (bench/run_engine.py)
+rapidocr            # CJK / photographed scans (PaddleOCR models)
+onnxruntime         # runtime for rapidocr
+# docling           # second opinion on weak pages; install in the .venv used by bench/

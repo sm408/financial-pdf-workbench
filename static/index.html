@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Workbench</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='1' width='12' height='14' rx='2' fill='%234c9aff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/v2.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <button class="ib" id="sideBtn" title="Toggle sidebar  [" data-i="panel" aria-label="Toggle sidebar"></button>
+    <div class="brand"><span class="logo" data-i="table"></span><b>PDF Workbench</b></div>
+    <nav class="topnav" id="topnav">
+      <button data-page="home" class="on"><span data-i="table"></span>Overview</button>
+      <button data-page="library"><span data-i="file"></span>Library</button>
+      <button data-page="entities"><span data-i="layers"></span>Entities</button>
+      <button data-page="pipeline"><span data-i="download"></span>Pipeline</button>
+      <button data-page="apidata"><span data-i="terminal"></span>Data API</button>
+      <a href="/tinkerer" target="_blank" title="Merge, split, reorder, unlock PDFs"><span data-i="pencil"></span>Tinkerer ↗</a>
+    </nav>
+    <div class="wsbar" id="wsbar">
+      <span class="ic muted" data-i="layers"></span>
+      <select id="wsSel" aria-label="Workspace"></select>
+      <button class="ib" id="wsNew" title="New workspace" data-i="plus"></button>
+      <button class="ib" id="wsRen" title="Rename workspace" data-i="pencil"></button>
+      <button class="ib" id="wsExp" title="Export workspace (.zip of parsed JSON)" data-i="download"></button>
+      <button class="ib danger" id="wsDel" title="Delete workspace" data-i="trash"></button>
+    </div>
+    <div class="grow"></div>
+    <button class="btn sm" id="palBtn" title="Search everything (Ctrl+K)"><span data-i="search"></span>Search <kbd>Ctrl K</kbd></button>
+    <div class="qpill" id="qpill" title="Open queue"><span class="ic" data-i="list"></span><span id="qtext">Idle</span></div>
+    <div class="seg2 modesw" id="modeSw" role="group" aria-label="Screen density" title="Screen density: Compact fits more on screen, Roomy gives more air (press D)"><button type="button" data-mode="compact">Compact</button><button type="button" data-mode="roomy">Roomy</button></div>
+    <button class="ib" id="helpBtn" title="Keyboard shortcuts  ?" data-i="keyboard" aria-label="Keyboard shortcuts"></button>
+    <button class="ib" id="theme" title="Toggle theme" data-i="moon"></button>
+  </header>
+
+  <aside class="side">
+    <div class="side-actions">
+      <button class="btn primary" id="addFiles"><span data-i="upload"></span>Add PDFs</button>
+      <button class="btn" id="addFolder"><span data-i="folder"></span>Add folder</button>
+      <select id="ocrLang" class="grow" title="Language used to OCR scanned pages" style="flex-basis:100%"></select>
+      <input id="fileIn" type="file" accept="application/pdf,.pdf" multiple hidden>
+      <input id="dirIn" type="file" webkitdirectory directory multiple hidden>
+    </div>
+    <div class="search"><span class="ic muted" data-i="search"></span><input id="search" placeholder="Filter documents  ( / )" autocomplete="off"></div>
+    <div class="tree" id="tree"></div>
+  </aside>
+
+  <main class="main">
+    <nav class="tabs" id="tabs">
+      <button data-tab="doc" class="on"><span data-i="file"></span>Document</button>
+      <button data-tab="queue"><span data-i="list"></span>Queue<em id="qbadge" hidden></em></button>
+      <button data-tab="history"><span data-i="history"></span>History</button>
+      <button data-tab="logs"><span data-i="terminal"></span>Logs</button>
+    </nav>
+    <section class="pane" id="p-doc"></section>
+    <section class="pane" id="p-queue" hidden></section>
+    <section class="pane" id="p-history" hidden></section>
+    <section class="pane" id="p-logs" hidden></section>
+  </main>
+
+  <section class="view" id="v-home" hidden></section>
+  <section class="view" id="v-entities" hidden></section>
+  <section class="view" id="v-pipeline" hidden></section>
+  <section class="view" id="v-apidata" hidden></section>
+
+  <footer class="status">
+    <span id="sOnline" class="dot ok"></span><span id="sText">Connecting…</span>
+    <span class="grow"></span><span id="sStats"></span>
+  </footer>
+</div>
+<div class="drop" id="drop"><div><span data-i="upload"></span><p>Drop PDFs or folders to parse</p></div></div>
+<div class="toasts" id="toasts"></div>
+<div class="modal" id="modal" hidden><div class="card">
+  <h3 id="mTitle"></h3><p id="mText"></p><input id="mInput" hidden maxlength="60">
+  <div class="row"><button class="btn" id="mCancel">Cancel</button><button class="btn primary" id="mOk">OK</button></div>
+</div></div>
+<script src="/static/common.js"></script>
+<script src="/static/jsonview.js"></script>
+<script src="/static/layout.js"></script>
+<script src="/static/finance.js"></script>
+<script src="/static/home.js"></script>
+<script src="/static/palette.js"></script>
+<script src="/static/entities.js"></script>
+<script src="/static/pipeline.js"></script>
+<script src="/static/apidata.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/ui.js"></script>
+</body>
+</html>
