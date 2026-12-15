@@ -3,7 +3,7 @@
 import re
 import pymupdf
 
-from .cells import CUR, _clean_table, _cluster, _extract, _inside, _isval, _numeric_ratio
+from .cells import _LABEL_CONT, CUR, _clean_table, _cluster, _extract, _inside, _isval, _FIGURE, _merge_split_columns, _merge_wrapped_labels, _numeric_ratio
 
 
 EDGE = {"r": lambda w: w[2], "l": lambda w: w[0], "c": lambda w: (w[0] + w[2]) / 2}
@@ -123,6 +123,142 @@ def _row_styles(page, t, n_hdr, limit, rects=None):
     return out
 
 
+def _label_spans(t, limit):
+    """Ruled column spans to the left of the figures, e.g. [Country][Name][Description], else None.
+
+    The figure columns are rebuilt from the numbers, but several *text* columns left of them would otherwise be
+    glued into one label.  PyMuPDF's vertical cell edges are reliable for those, so split on them.
+    Returns (spans, main) where `main` is the index of the widest span (the row label) or None.
+    """
+    x0 = t.bbox[0]
+    edges = sorted({round(c[k], 1) for r in t.rows for c in r.cells if c for k in (0, 2)})
+    cuts = [e for e in edges if x0 + 12 < e < limit - 4]
+    if not cuts:
+        return None
+    pts = [x0] + cuts + [limit]
+    if pts[-1] - pts[-2] < 40:                 # a sliver before the first figure column belongs to the span before it
+        pts.pop(-2)
+    spans = list(zip(pts[:-1], pts[1:]))
+    if len(spans) < 2:
+        return None
+    return spans, max(range(len(spans)), key=lambda i: spans[i][1] - spans[i][0])
+
+
+def _band_bottom(page, t):
+    """Bottom y of a coloured header band (a dark filled rectangle across the top of the table), else None.
+
+    Presentation tables put their column headers on a coloured band, often as several staggered lines ("FY" / "2025",
+    "Change" / "FY 25/" / "FY 24").  The band says exactly where the header ends.
+    """
+    x0, y0, x1, _ = t.bbox
+    cells = []
+    for d in page.get_drawings():
+        f, r = d.get("fill"), d["rect"]
+        if f and sum(f[:3]) <= 2.4 and r.height <= 70 and y0 - 12 <= r.y0 <= y0 + 14:
+            cells.append(r)                                  # white / pale fills are zebra stripes, not a band
+    if not cells or max(r.x1 for r in cells) - min(r.x0 for r in cells) < 0.8 * (x1 - x0):
+        return None                                          # the band is drawn as one rectangle per header cell: they must add up to the table width
+    return max(r.y1 for r in cells)
+
+
+def _figure_start(page, t):
+    """Left edge of the first ruled column that mostly holds figures (None if there is none)."""
+    edges = sorted({round(c[k], 1) for r in t.rows for c in r.cells if c for k in (0, 2)})
+    top = t.rows[0].bbox[3]
+    words = [w for w in page.get_text("words", clip=pymupdf.Rect(t.bbox)) if (w[1] + w[3]) / 2 > top]
+    for a, b in zip(edges[:-1], edges[1:]):
+        col = [w for w in words if a <= (w[0] + w[2]) / 2 < b]
+        figs = [w for w in col if _isval(w[4]) and re.search(r"\d", w[4])]
+        if len(figs) >= 3 and len(figs) >= 0.5 * len(col):
+            return a
+    return None
+
+
+def _grid_header(page, t):
+    """The ruled header row of a wide text/figure table as (bottom_y, [(x0, x1, text)]), or None.
+
+    Used when several text columns sit left of the figures: the header band is printed on two baselines, so line-based row
+    building mixes its words into the first data row.  Cells come straight from the grid, which reads them correctly.
+    """
+    cells = [c for c in t.rows[0].cells if c]
+    if len(cells) < 5:
+        return None
+    b, out = t.rows[0].bbox, []
+    for c in cells:
+        ws = [w for w in page.get_text("words", clip=pymupdf.Rect(c[0], b[1] - 6, c[2], b[3]))
+              if c[0] <= (w[0] + w[2]) / 2 <= c[2] and b[1] - 6 <= (w[1] + w[3]) / 2 <= b[3]]
+        ws.sort(key=lambda w: (round(w[1] / 6), w[0]))
+        text = " ".join(w[4] for w in ws)
+        if not text or re.fullmatch(r"[\d.,%()\s-]+", text):
+            return None
+        out.append((c[0], c[2], text))
+    return b[3], out
+
+
+def _h_rules(page, x0, x1, y0, y1):
+    """y positions of horizontal rules (solid or dotted) spanning most of the table width."""
+    cover = {}
+    for d in page.get_drawings():
+        for it in d["items"]:
+            if it[0] == "l" and abs(it[1].y - it[2].y) < 1:
+                y, w = it[1].y, abs(it[2].x - it[1].x)
+            elif it[0] == "re" and it[1].height < 2:
+                y, w = it[1].y0, it[1].width
+            else:
+                continue
+            if y0 - 2 <= y <= y1 + 2:
+                cover[round(y)] = cover.get(round(y), 0) + w
+    return sorted(y for y, w in cover.items() if w >= 0.6 * (x1 - x0))
+
+
+def _fill_bands(rows, mids, rules, always, orphan):
+    """Rows between two horizontal rules are one record whose cells may be merged vertically (a country spanning
+    its airports, "Concession" centred on two lines).  Within each band: figures printed on a line of their own
+    move onto the label line; a label's continuation line ("(Nantes ...)") rejoins it; and columns that hold exactly one value
+    are copied to every row of the band: the `always` columns (a country spanning its airports) unconditionally, the `orphan`
+    columns only when that value was printed on a line of its own (a centred "Concession"), never a value that sits on a record's line.
+
+    rows are body rows (label first); mids are the rows' vertical centres.  Rows are edited in place; returns the indices of the rows to keep.
+    """
+    band = lambda y: sum(r < y for r in rules)
+    dropped, moved = set(), set()
+    groups = {}
+    for i, y in enumerate(mids):
+        groups.setdefault(band(y), []).append(i)
+    for idx in groups.values():
+        for i in idx:                                          # value-only line -> the label line without those values
+            r = rows[i]
+            if not r[0] and any(r[1:]):
+                tgt = next((k for k in idx if k != i and rows[k][0] and all(not rows[k][j] for j in range(1, len(r)) if r[j])), None)
+                if tgt is not None:
+                    for j in range(1, len(r)):
+                        if r[j]:
+                            rows[tgt][j], r[j] = r[j], ""
+                            moved.add((tgt, j))
+                    dropped.add(i)                          # its content now lives on the label line
+        prev = None
+        for i in idx:                                       # continuation of the label above: "(Nantes Atlantique, ...)", "misc."
+            if i in dropped:
+                continue
+            r = rows[i]
+            lab = (r[0] or "").strip()
+            if prev is not None and lab and not any(r[1:]) and any(rows[prev][1:]) and (lab[0] == "(" or lab[0].islower() or _LABEL_CONT.search(rows[prev][0].strip())):
+                rows[prev][0] = f"{rows[prev][0].strip()} {lab}"
+                dropped.add(i)
+                continue
+            prev = i
+        live = [i for i in idx if i not in dropped]
+        if len(live) > 1:
+            for j in list(always) + list(orphan):
+                vals = {rows[i][j] for i in live if rows[i][j]}
+                if len(vals) == 1 and (j in always or any((i, j) in moved for i in live)):
+                    v = vals.pop()
+                    for i in live:
+                        if rows[i][0]:
+                            rows[i][j] = rows[i][j] or v
+    return [i for i in range(len(rows)) if i not in dropped]
+
+
 def _numeric_layout(page, t):
     """Detect a financial-statement table (label column + aligned figure columns) from word positions.
 
@@ -132,15 +268,25 @@ def _numeric_layout(page, t):
     x0, _, x1, _ = t.bbox
     first = next((c for c in t.rows[0].cells if c), None)
     limit = first[2] if first and first[2] < x0 + 0.7 * (x1 - x0) else x0 + 0.3 * (x1 - x0)
+    fs = _figure_start(page, t)
+    if fs and fs - limit > 40 and _label_spans(t, fs):      # several ruled text columns before the figures: the label area ends where the figures start
+        limit = fs - 4
     rbs = []
     for r in t.rows:
         rb = pymupdf.Rect(r.bbox)
-        ws = page.get_text("words", clip=pymupdf.Rect(rb.x0, rb.y0 + 0.5, rb.x1, rb.y1 - 0.5))
+        # a row's cell union can be narrower than the table (only the shaded column is a cell): always clip the full width
+        ws = page.get_text("words", clip=pymupdf.Rect(x0, rb.y0 + 0.5, x1, rb.y1 - 0.5))
         ws.sort(key=lambda w: (round(w[3] / 3), w[0]))
         rbs.append(ws)
-    rects = [tuple(r.bbox) for r in t.rows]
+    rects = [(x0, r.bbox[1], x1, r.bbox[3]) for r in t.rows]
     if any(_fig_lines(ws, limit) >= 2 for ws in rbs):      # PyMuPDF's bands span several printed lines: rebuild rows from the lines themselves
         rbs, rects = _line_rows(page, t, limit)
+    gh = _grid_header(page, t) if _label_spans(t, limit) else None
+    if gh:                                                  # take the header band out of the body rows
+        keep = [i for i, ws in enumerate(rbs)]
+        rbs = [[w for w in ws if (w[1] + w[3]) / 2 >= gh[0]] for ws in rbs]
+        keep = [i for i, ws in enumerate(rbs) if ws]
+        rbs, rects = [rbs[i] for i in keep], [rects[i] for i in keep]
     hdr_limit = limit
     year_hdr = False
     n_hdr = 0   # leading rows that are column headers (text and/or bare years in the figure area), e.g. "Year Ended December 31," / "2024  2023"
@@ -148,7 +294,7 @@ def _numeric_layout(page, t):
         right = [w for w in ws if (w[0] + w[2]) / 2 >= limit and w[4] not in CUR]
         nums = [w for w in right if _isval(w[4]) and not re.fullmatch(r"[)%]+", w[4])]
         text = [w for w in right if not _isval(w[4])]
-        yr = lambda w: re.fullmatch(r"(?:19|20)\d{2}", w[4])
+        yr = lambda w: re.fullmatch(r"(?:(?:19|20)\d{2}(?:/(?:19|20)?\d{2})?|[HQ][1-4]|FY(?:\d{2,4})?|%)", w[4])   # "2026", "2026/2025", "H1", "Q3", "FY", "%"
         if (nums and all(yr(w) for w in nums)) or (text and all(yr(w) or re.fullmatch(r"\d{1,2},?", w[4]) for w in nums)):  # "December 31, 2024"
             n_hdr += 1
             year_hdr = year_hdr or bool(nums)
@@ -171,14 +317,28 @@ def _numeric_layout(page, t):
     text_mode = text_rows > 0.15 * len(rbs)     # real text columns ("Not applicable", "January 2028"), not just wrapped labels
     if text_mode and n_hdr and not year_hdr:    # a text table's first row is its own header: leave it in the body
         n_hdr, body_top, rbs = 0, None, rbs_all
-    bands, nval = [], 0
+    seg = _label_spans(t, limit) if text_mode else None
+    if seg and sum(1 for ws in rbs for w in ws if (w[0] + w[2]) / 2 < seg[0][seg[1]][0]) < 3:
+        seg = None                                    # nothing printed outside the label column: not a multi-column label area
+    bb = _band_bottom(page, t) if body_top is None or n_hdr == 0 else None
+    if bb is not None:                                    # header lines = every line inside the coloured band
+        nb = sum(1 for r in rects if (r[1] + r[3]) / 2 < bb)
+        if 0 < nb < len(rbs_all):
+            n_hdr, body_top, rbs, year_hdr = nb, rects[nb][1], rbs_all[nb:], True
+    bands, nval, sides = [], 0, []
     for ws in rbs:
         label_words, vals, texts = [], [], []
         for w in ws:
             if w[4] in CUR:
                 continue
             if (w[0] + w[2]) / 2 < limit or (not text_mode and not _isval(w[4])):
-                label_words.append(w[4])
+                label_words.append(w)
+            elif vals and w[4] in ("to", "-", "–") and re.fullmatch(r"(?:19|20)\d{2}", vals[-1][4]) and abs(vals[-1][3] - w[3]) < 3 and 0 <= w[0] - vals[-1][2] <= 8:
+                vals[-1][4] += " " + w[4]               # "2026 to 2030": a range, not a figure plus a phrase
+                vals[-1][2] = w[2]
+            elif vals and re.fullmatch(r"(?:19|20)\d{2}", w[4]) and re.search(r" (?:to|-|–)$", vals[-1][4]) and 0 <= w[0] - vals[-1][2] <= 8:
+                vals[-1][4] += " " + w[4]
+                vals[-1][2] = w[2]
             elif not _isval(w[4]):                   # text-column word: merge words on one line into a phrase
                 if texts and abs(texts[-1][3] - w[3]) < 3 and w[0] - texts[-1][1] <= 8:
                     texts[-1][1], texts[-1][2] = w[2], texts[-1][2] + " " + w[4]
@@ -195,7 +355,14 @@ def _numeric_layout(page, t):
             else:
                 vals.append(list(w))
         nval += len(vals)
-        bands.append((" ".join(label_words), vals, texts))
+        if seg:                                       # several ruled text columns left of the figures: label = the widest, the rest are columns
+            parts = [[] for _ in seg[0]]
+            for w in label_words:
+                parts[next((k for k, (a, b) in enumerate(seg[0]) if a <= (w[0] + w[2]) / 2 < b), len(parts) - 1)].append(w[4])
+            sides.append([" ".join(p) for p in parts])
+            bands.append((sides[-1][seg[1]], vals, texts))
+        else:
+            bands.append((" ".join(w[4] for w in label_words), vals, texts))
     if nval < 2:
         return None
     num_key, num_cols = None, []
@@ -211,10 +378,11 @@ def _numeric_layout(page, t):
             if not txt_cols or len(cl) < len(txt_cols):
                 txt_key, txt_cols = k, cl
     nn, nt = len(num_cols), len(txt_cols)
-    ext = [[1e9, 0] for _ in range(nn + nt)]
+    other = [k for k in range(len(seg[0])) if k != seg[1]] if seg else []
+    ext = [[1e9, 0] for _ in range(nn + nt)] + [list(seg[0][k]) for k in other]
     cells = []
-    for label, vals, texts in bands:
-        cell = {}
+    for bi, (label, vals, texts) in enumerate(bands):
+        cell = {nn + nt + n: sides[bi][k] for n, k in enumerate(other) if sides[bi][k]}
         for w in vals:
             j = min(range(nn), key=lambda k: abs(num_cols[k] - EDGE[num_key](w)))
             cell[j] = (cell.get(j, "") + " " + w[4].lstrip("".join(CUR))).strip()
@@ -224,9 +392,25 @@ def _numeric_layout(page, t):
             cell[j] = (cell.get(j, "") + " " + ttext).strip()
             ext[j] = [min(ext[j][0], tx0), max(ext[j][1], tx1)]
         cells.append((label, cell))
-    order = sorted(range(nn + nt), key=lambda j: (ext[j][0] + ext[j][1]) / 2)   # left to right, numeric and text interleaved
+    order = sorted(range(nn + nt + len(other)), key=lambda j: (ext[j][0] + ext[j][1]) / 2)   # left to right, numeric and text interleaved
     rows = [[label] + [cell.get(j, "") for j in order] for label, cell in cells]
-    return {"rows": rows, "ext": [ext[j] for j in order], "hdr_limit": hdr_limit, "text_mode": text_mode, "body_top": body_top,
+    if seg:
+        rules = _h_rules(page, t.bbox[0], t.bbox[2], t.bbox[1], t.bbox[3])
+        mids = [(r[1] + r[3]) / 2 for r in rects[n_hdr:]]
+        if rules and len(mids) == len(rows):
+            side_cols = [1 + order.index(nn + nt + n) for n, k in enumerate(other)]
+            left = [c for c, k in zip(side_cols, other) if k < seg[1]]              # columns left of the label: a spanning "Country"
+            right = [c for c in side_cols if c not in left] + [1 + k for k, j in enumerate(order) if nn <= j < nn + nt]
+            kept = _fill_bands(rows, mids, rules, left, right)
+            if len(kept) < len(rows):
+                rows, rects = [rows[i] for i in kept], rects[:n_hdr] + [rects[n_hdr + i] for i in kept]
+    header = None
+    if gh and seg:
+        def hdr_for(a, b):
+            best = max(gh[1], key=lambda c: min(b, c[1]) - max(a, c[0]))
+            return best[2] if min(b, best[1]) - max(a, best[0]) > 0 else ""
+        header = [hdr_for(*seg[0][seg[1]])] + [hdr_for(*ext[j]) for j in order]
+    return {"rows": rows, "header": header, "ext": [ext[j] for j in order], "hdr_limit": hdr_limit, "text_mode": text_mode, "body_top": body_top,
             "styles": _row_styles(page, t, n_hdr, limit, rects)}
 
 
@@ -285,7 +469,8 @@ def _header_above(page, t, lay):
     taken, prev_top = [], y0
     for ln in _visual_lines(page.get_text("words", clip=pymupdf.Rect(x0, max(0, y0 - 110), x1, y0))):
         text = " ".join(w[4] for w in ln["ws"])
-        if prev_top - ln["bot"] > 14 or re.fullmatch(r"\(.*\)", text):
+        gap = 14 if taken else max(14, y0 - t.bbox[1] + 8)   # the first header line may sit anywhere in a header row that is part of the grid
+        if prev_top - ln["bot"] > gap or re.fullmatch(r"\([^()]*\)", text):
             break  # detached from the table, or a "(in millions)" note
         groups = _phrases(ln["ws"])
         if any(g[-1][2] - g[0][0] > 0.6 * (x1 - x0) for g in groups):
@@ -376,15 +561,20 @@ def _find_tables(page):
             numeric, hdr, styles, hpaths = lay is not None, None, None, None
             if numeric:
                 rows, styles = lay["rows"], list(lay["styles"])
-                hdr, top, hp = _header_above(page, t, lay)
+                hdr, top, hp = (lay["header"], bbox[1], [[h] for h in lay["header"]]) if lay.get("header") else _header_above(page, t, lay)
                 if hdr:
                     rows, styles, hpaths = [hdr] + rows, [None] + styles, hp
                     bbox = (bbox[0], min(bbox[1], top - 1), bbox[2], bbox[3])
                 rows, ridx, cidx = _clean_table(rows, True)
                 styles = [styles[i] for i in ridx]
                 hpaths = [hpaths[j] for j in cidx] if hpaths else None
+                if hdr or not any(_FIGURE.match(c.strip()) for c in rows[0][1:] if c.strip()):   # first row is a header (no figures)
+                    rows, hpaths = _merge_split_columns(rows, hpaths)
+                rows, styles = _merge_wrapped_labels(rows, styles)
             else:
                 rows = _clean_table(raw)
+                rows = _merge_split_columns(rows)[0]
+                rows = _merge_wrapped_labels(rows)[0]
             if rows and ((lay and lay.get("text_mode")) or not numeric) and _numeric_ratio(rows) < 0.3:
                 rows = _fill_down(rows)
             if len(rows) < 2 or len(rows[0]) < 2:

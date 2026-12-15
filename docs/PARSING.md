@@ -32,6 +32,16 @@
 * **Basis**: `consolidated` (default) or `parent` — from the table title, or from the report section ("50. FINANCIAL INFORMATION OF THE PARENT …") until the next numbered section. Parent statements get ids like `ENTITY.CF.parent`.
 * **Stray statements** are demoted to ordinary tables: statement-titled tables without figure columns, or second hits of the same statement whose title is not a statement title (notes such as "activities that do not affect cash flows").
 
+## Merged cells and multi-column labels
+
+Presentation slides and fact sheets mix ruled grids, merged cells and centred figures. The parser repairs the common cases (`pdf_parser/cells.py`, `pdf_parser/rows.py`):
+
+* **Split columns** - a header that spans two grid columns, or figures whose "(negative)" brackets hang outside the column edge, cluster into two columns with the same header and complementary cells. They are merged back into one (`_merge_split_columns`).
+* **Wrapped labels** - the tail of a label printed on the next line ("... Construction and" / "misc.") is joined to the row above (`_merge_wrapped_labels`); `o/w ...` and `of which ...` rows are never joined.
+* **Several text columns before the figures** (Country | Name | Description | 42.8 ...) - the ruled column edges split the label area into separate columns; the widest becomes the row label (`_label_spans`). The header comes from the ruled header row because its two-baseline text confuses line-based row building (`_grid_header`).
+* **Vertically merged cells** - rows between two horizontal rules (solid or dotted) are one record (`_fill_bands`): figures printed on a line of their own move to the label line, a continuation line "(Nantes Atlantique, ...)" rejoins its label, a spanning value (a country, a centred "Concession") is copied to every row of the band - but a value that sits on a record's own line ("n.a.") never is.
+* **Year ranges** such as `2026 to 2030` stay one cell.
+
 ## Confidence
 
 `parsing/pdf_parser/confidence.py` scores each region 0–1 (`conf`, with reasons in `conf_why`), each page (`conf`, `ocr`) and the document (`stats.confidence`, `stats.low_pages`).
