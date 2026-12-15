@@ -49,6 +49,17 @@ Every change is a *correction*: it is validated at once, stored on the server, r
 
 `/tinkerer`: drag pages to reorder, rotate, delete, merge several PDFs, split, unlock, protect. **Save** overwrites the document (the old file is kept as a version); **Save as** creates a new document. Versions can be restored.
 
+## Logs and confidence
+
+**Logs** (tab next to Queue and History) show what the parser found on every page as it works: *processing* → *ocr* → *text* detected → *image* detected → *table* detected → *parsed*.
+Filter by level, event type, document, free text and time range (24 h … all time); the line under the filters shows how many entries match and how much space they use.
+**Clear…** deletes entries older than N days, or trims the log to the newest N MB (the History tab is kept unless you tick *also History*).
+
+**Parse confidence** says how much to trust the *parsing* of a region (not the numbers' accuracy against the filing, which is what *checks* measure). Scores are heuristics:
+native text is 99 %; OCR text is scored from how language-like it is; tables from row/column regularity, readable figures, OCR junk and a complete header.
+Below 60 % is **low** (review first), below 80 % **medium**. You see it as a coloured chip on each document in the library, on every region in *Page view*, in the table list of *Statements*
+(sort it with **Sort: Lowest parse confidence**), and in the **Review** view, which lists every region with search, type / confidence filters and sorting; click a row to jump to it on the page.
+
 ## Keyboard
 
 `Ctrl+K` search · `/` filter documents · `Esc` closes dialogs.

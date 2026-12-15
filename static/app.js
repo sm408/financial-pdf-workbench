@@ -113,7 +113,7 @@ function docRow(d) {
   ["failed", "cancelled", "stored"].includes(d.status) ? `<button class="ib" data-act="retry" title="${d.status === "stored" ? "Parse" : "Retry"}">${icon("retry")}</button>` : "",
   `<button class="ib danger" data-act="del" title="Delete">${icon("trash")}</button>`].join("");
   return `<div class="doc ${d.status} ${S.cur === d.id ? "sel" : ""}" data-id="${d.id}"><span class="st">${icon(STATUS_ICON[d.status])}</span>
-    <div class="dn"><div class="nm" title="${esc(fpath(d))}">${esc(d.filename)}</div><div class="sub">${esc(meta)}</div>${d.status === "parsing" ? segs(d) : ""}</div>
+    <div class="dn"><div class="nm" title="${esc(fpath(d))}">${esc(d.filename)}</div><div class="sub">${esc(meta)}${d.status === "done" ? " " + cfChip(d.confidence) : ""}</div>${d.status === "parsing" ? segs(d) : ""}</div>
     <div class="act">${acts}</div></div>`;
 }
 function renderNode(n, path, force) {
@@ -148,7 +148,7 @@ addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/
 function setTab(t) {
   S.tab = t; $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   $$(".pane").forEach(p => p.hidden = p.id !== "p-" + t);
-  if (t === "queue") renderQueue(); if (t === "history") renderHistory(); if (t === "logs") renderLogs(true);
+  if (t === "queue") renderQueue(); if (t === "history") renderHistory(); if (t === "logs") renderLogs(false);
 }
 $("#tabs").onclick = e => { const b = e.target.closest("button"); if (b) setTab(b.dataset.tab); };
 $("#qpill").onclick = () => setTab("queue");
@@ -297,23 +297,24 @@ function renderWorkbench(el, d) {
   const R = S.res, st = R.stats;
   el.innerHTML = `<div class="docwrap">
     <div class="dhead2"><div class="dh-top"><h2 title="${esc(fpath(d))}">${esc(fpath(d))}</h2><span class="chips"><span class="chip" title="${st.images} images · ${st.texts} text blocks">${icon("file")}${st.pages} pages</span><span class="chip">${icon("table")}${st.tables} tables</span>${glance(R.meta)}</span></div>
-      <div class="dh-bar"><div class="seg2"><button data-v="finance" class="${S.view === "finance" ? "on" : ""}">Statements</button><button data-v="parsed" class="${S.view === "parsed" ? "on" : ""}">Page view</button><button data-v="meta" class="${S.view === "meta" ? "on" : ""}">PDF info</button></div>
+      <div class="dh-bar"><div class="seg2"><button data-v="finance" class="${S.view === "finance" ? "on" : ""}">Statements</button><button data-v="parsed" class="${S.view === "parsed" ? "on" : ""}">Page view</button><button data-v="review" class="${S.view === "review" ? "on" : ""}" title="Every region with its parse confidence: sort, search and jump to what needs fixing">Review${st.confidence != null ? ` ${cfChip(st.confidence)}` : ""}</button><button data-v="meta" class="${S.view === "meta" ? "on" : ""}">PDF info</button></div>
         <span class="grow"></span><a class="btn sm" href="/tinkerer?doc=${d.id}" target="_blank" title="Reorder, merge, split or unlock the pages of this PDF (opens the PDF Tinkerer)">${icon("pencil")}Edit PDF ↗</a>
         <button class="btn sm" data-reparse="1" title="Run the parser again on this PDF (e.g. after changing the OCR language)">${icon("retry")}Re-parse PDF</button>
         <div class="menu"><button class="btn sm primary" data-menu="export" title="Download this document as Excel, JSON and more">${icon("download")}Download ▾</button><div class="menu-list" hidden>${EXPORTS.map(([k, n, s]) => `<button data-x="${k}"><b>${n}</b><span>${s}</span></button>`).join("")}</div></div></div></div>
-    ${banner(d)}${S.view === "finance" ? `<div class="finw" id="finw"></div>` : S.view === "meta" ? `<div class="metawrap">${renderMeta(R.meta, R)}</div>` : `<div class="tools"><div class="filters" id="filters">${[["text", "Text"], ["heading", "Headings"], ["table", "Tables"], ["image", "Images"], ["header_footer", "Headers/footers"]]
+    ${banner(d)}${S.view === "finance" ? `<div class="finw" id="finw"></div>` : S.view === "review" ? `<div class="revw" id="revw"></div>` : S.view === "meta" ? `<div class="metawrap">${renderMeta(R.meta, R)}</div>` : `<div class="tools"><div class="filters" id="filters">${[["text", "Text"], ["heading", "Headings"], ["table", "Tables"], ["image", "Images"], ["header_footer", "Headers/footers"]]
       .map(([k, n]) => `<button class="btn ${S.filters.has(k) ? "on" : ""}" data-f="${k}"><span class="cdot" style="background:var(--${k})"></span>${n}</button>`).join("")}</div>
       <span class="grow"></span><button class="ib" data-z="-" title="Zoom out">${icon("x").replace('d="M6 6l12 12M18 6L6 18"', 'd="M5 12h14"')}</button><span class="muted" id="zv">${Math.round(S.zoom * 100)}%</span>
       <button class="ib" data-z="+" title="Zoom in">${icon("plus")}</button></div>
     <div class="split"><div class="col" id="left" style="--z:${S.zoom}"></div><div class="col" id="right"></div></div>`}</div>`;
   if (S.view === "finance") { Finance.mount($("#finw"), d); return; }
+  if (S.view === "review") { Review.mount($("#revw"), d); return; }
   if (S.view === "meta") return;
   const L = $("#left", el), Rt = $("#right", el); Object.keys(BLK).forEach(k => delete BLK[k]);
   const frag = document.createDocumentFragment(), rfrag = document.createDocumentFragment();
   for (const p of R.pages) {
     const pg = document.createElement("div"); pg.className = "page"; pg.id = "pg" + p.page;
     pg.innerHTML = `<img loading="lazy" src="/api/docs/${d.id}/page/${p.page}.png" alt="Page ${p.page}">`; frag.appendChild(pg);
-    const h = document.createElement("div"); h.className = "pg"; h.textContent = `Page ${p.page}${p.notes.length ? " · " + p.notes.join("; ") : ""}`; rfrag.appendChild(h);
+    const h = document.createElement("div"); h.className = "pg"; h.innerHTML = `Page ${p.page} ${cfChip(p.conf, p.ocr ? ["scanned page (OCR)"] : [])}${p.notes.length ? " · " + esc(p.notes.join("; ")) : ""}`; rfrag.appendChild(h);
     for (const b of p.blocks) {
       const k = blkKind(b), [x0, y0, x1, y1] = b.bbox, key = p.page + "-" + b.id; BLK[key] = { b, p };
       const bx = document.createElement("div"); bx.className = "box " + k; bx.dataset.k = k; bx.dataset.id = key;
@@ -328,7 +329,7 @@ function renderWorkbench(el, d) {
       else body = `<p>${esc(b.text)}</p>`;
       const chips = b.type === "table" ? ` <span class="chip">${b.rows.length} × ${b.header.length}</span>` + (m ? ` <span class="chip">${esc(TYPE_NAME[m.statement_type] || "Table")}</span>` +
         (m.units ? ` <span class="chip">${esc((m.currency || "") + " " + m.units).trim()}</span>` : "") : "") : "";
-      c.innerHTML = `<div class="meta"><span class="tag ${k}">${k.replace("_", "/")}</span>#${b.id}${chips}</div>${body}`; rfrag.appendChild(c);
+      c.innerHTML = `<div class="meta"><span class="tag ${k}">${k.replace("_", "/")}</span>#${b.id}${chips} ${cfChip(b.conf, b.conf_why)}</div>${body}`; rfrag.appendChild(c);
     }
   }
   L.appendChild(frag); Rt.appendChild(rfrag); applyFilter();
@@ -418,18 +419,63 @@ async function renderHistory() {
     : `<div class="empty">${icon("history")}<div><b>No activity yet</b></div></div>`;
 }
 $("#p-history").onclick = e => { const h = e.target.closest(".hist.link"); if (h) openDoc(h.dataset.doc); };
-async function renderLogs(reset) {
-  const el = $("#p-logs");
-  if (reset || !$(".logs", el)) {
-    S.logAfter = 0; S.logs = [];
-    el.innerHTML = `<div class="bar-tools"><select id="lvl"><option value="">All levels</option><option>info</option><option>warn</option><option>error</option><option>debug</option></select>
-      <label class="muted"><input type="checkbox" id="auto" ${S.autoscroll ? "checked" : ""}> Auto-scroll</label><span class="grow"></span><button class="btn sm" id="lcopy">${icon("copy")}Copy</button></div><div class="logs" id="logbox"></div>`;
-    $("#lvl").value = S.logLevel; $("#lvl").onchange = e => { S.logLevel = e.target.value; renderLogs(true); }; $("#auto").onchange = e => S.autoscroll = e.target.checked;
-    $("#lcopy").onclick = () => copy(S.logs.map(r => `[${clock(r.ts)}] ${r.level.toUpperCase()} ${r.msg}`).join("\n"));
+/* Logs: server-side filters (level, stage, document, text, days), live tail, size statistics and clean-up. */
+const LOGF = { level: "", stage: "", scope: "all", q: "", days: 7, ...store.get("logF", {}) };
+const STAGES = ["processing", "ocr", "text", "image", "table", "parsed"];
+const fmtBytes = n => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
+const clockD = t => { const d = new Date(t * 1000), today = new Date().toDateString() === d.toDateString(); return (today ? "" : d.toLocaleDateString([], { month: "short", day: "numeric" }) + " ") + clock(t); };
+const logQuery = () => `ws=${S.ws}&days=${LOGF.days}${LOGF.level ? "&level=" + LOGF.level : ""}${LOGF.stage ? "&stage=" + LOGF.stage : ""}${LOGF.scope === "doc" && S.cur ? "&doc=" + S.cur : ""}${LOGF.q ? "&q=" + encodeURIComponent(LOGF.q) : ""}`;
+const logRow = r => `<div class="${r.level}"><time>${clockD(r.ts)}</time>${r.stage ? `<span class="stg s-${r.stage}">${r.stage}</span>` : ""}${esc(r.msg)}</div>`;
+let logKey = "", logTick = 0;
+async function logStats() {
+  let st; try { st = await api(`/api/logs/stats?${logQuery()}`); } catch { return; }
+  const el = $("#logstat"); if (!el) return;
+  const lv = Object.entries(st.by_level).map(([k, n]) => `<span class="chip lv-${k}">${k} ${n}</span>`).join("");
+  el.innerHTML = `<b>${st.n.toLocaleString()}</b> entries shown · ${fmtBytes(st.bytes)} ${lv}<span class="grow"></span><span title="All log entries stored in the database">${st.all_count.toLocaleString()} stored · ${fmtBytes(st.all_bytes)}</span>`;
+}
+async function clearLogs(body, what) {
+  if (!(await modal({ title: "Clear logs?", text: what + " This cannot be undone.", ok: "Clear", danger: true }))) return;
+  try { const r = await post("/api/logs/clear", body); toast(`Cleared ${r.deleted.toLocaleString()} entries · ${r.remaining.toLocaleString()} left (${fmtBytes(r.remaining_bytes)})`, "ok"); }
+  catch (e) { toast(e.message, "err"); }
+  logKey = ""; renderLogs(true);
+}
+async function renderLogs(force) {
+  const el = $("#p-logs"), key = JSON.stringify([S.ws, LOGF, LOGF.scope === "doc" ? S.cur : ""]);
+  if (force || key !== logKey || !$("#logbox", el)) {
+    logKey = key; S.logAfter = 0; S.logs = []; store.set("logF", LOGF);
+    const sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, n]) => `<option value="${k}" ${String(k) === String(v) ? "selected" : ""}>${n}</option>`).join("")}</select>`;
+    el.innerHTML = `<div class="bar-tools wrap">
+      ${sel("lvl", [["", "All levels"], ["info", "Info"], ["warn", "Warnings"], ["error", "Errors"], ["debug", "Debug"]], LOGF.level)}
+      ${sel("lstage", [["", "All events"], ...STAGES.map(x => [x, x[0].toUpperCase() + x.slice(1)])], LOGF.stage)}
+      ${sel("lscope", [["all", "All documents"], ["doc", "Current document"]], LOGF.scope)}
+      ${sel("ldays", [[1, "Last 24 hours"], [3, "Last 3 days"], [7, "Last 7 days"], [30, "Last 30 days"], [0, "All time"]], LOGF.days)}
+      <div class="search grow" style="max-width:280px"><span class="ic muted">${icon("search")}</span><input id="lq" placeholder="Search logs" value="${esc(LOGF.q)}"></div>
+      <label class="muted"><input type="checkbox" id="auto" ${S.autoscroll ? "checked" : ""}> Auto-scroll</label><span class="grow"></span>
+      <button class="btn sm" id="lcopy">${icon("copy")}Copy</button><button class="btn sm" id="lclr">${icon("trash")}Clear…</button></div>
+      <div class="logstat muted" id="logstat"></div>
+      <div class="logclear" id="logclear" hidden>
+        <div><b>Clear old logs</b><span class="muted"> — the History tab is kept unless ticked.</span></div>
+        <div class="lc-row"><label>Older than <input type="number" id="lcDays" min="0" value="30" style="width:64px"> days</label><button class="btn sm danger" id="lcDo1">Clear</button>
+          <label>Keep only the newest <input type="number" id="lcMb" min="0" step="0.5" value="5" style="width:64px"> MB</label><button class="btn sm danger" id="lcDo2">Trim</button>
+          <label class="muted"><input type="checkbox" id="lcHist"> also History</label></div></div>
+      <div class="logs" id="logbox"></div>`;
+    const set = (k, v) => { LOGF[k] = v; renderLogs(true); };
+    $("#lvl").onchange = e => set("level", e.target.value); $("#lstage").onchange = e => set("stage", e.target.value);
+    $("#lscope").onchange = e => set("scope", e.target.value); $("#ldays").onchange = e => set("days", +e.target.value);
+    let t; $("#lq").oninput = e => { clearTimeout(t); t = setTimeout(() => { LOGF.q = e.target.value.trim(); renderLogs(true); $("#lq").focus(); }, 350); };
+    $("#auto").onchange = e => S.autoscroll = e.target.checked;
+    $("#lcopy").onclick = () => copy(S.logs.map(r => `[${clockD(r.ts)}] ${r.level.toUpperCase()} ${r.msg}`).join("\n"));
+    $("#lclr").onclick = () => { const c = $("#logclear"); c.hidden = !c.hidden; };
+    $("#lcDo1").onclick = () => { const n = +$("#lcDays").value; clearLogs({ older_than_days: n, include_history: $("#lcHist").checked }, n ? `Delete log entries older than ${n} day(s).` : "Delete ALL log entries."); };
+    $("#lcDo2").onclick = () => { const n = +$("#lcMb").value; clearLogs({ keep_mb: n, include_history: $("#lcHist").checked }, `Keep only the newest ${n} MB of logs and delete the rest.`); };
+    logStats();
   }
-  let rows = []; try { rows = await api(`/api/logs?kind=log&ws=${S.ws}&after=${S.logAfter}&limit=500${S.logLevel ? "&level=" + S.logLevel : ""}`); } catch { return; }
-  if (!rows.length) return; S.logAfter = rows.at(-1).id; S.logs.push(...rows);
-  const box = $("#logbox"); box.insertAdjacentHTML("beforeend", rows.map(r => `<div class="${r.level}"><time>${clock(r.ts)}</time>${esc(r.msg)}</div>`).join(""));
+  let rows = []; try { rows = await api(`/api/logs?${logQuery()}&after=${S.logAfter}&limit=1000`); } catch { return; }
+  if (!(++logTick % 5)) logStats();
+  if (!rows.length) { if (!S.logs.length && !$("#logbox .empty")) $("#logbox").innerHTML = `<div class="empty">${icon("terminal")}<div><b>No log entries match</b></div><div>Try a wider time range or clear the filters.</div></div>`; return; }
+  if (!S.logs.length) $("#logbox").innerHTML = "";
+  S.logAfter = rows.at(-1).id; S.logs.push(...rows);
+  $("#logbox").insertAdjacentHTML("beforeend", rows.map(logRow).join(""));
   if (S.autoscroll) el.scrollTop = el.scrollHeight;
 }
 

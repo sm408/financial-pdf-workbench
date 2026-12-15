@@ -7,6 +7,7 @@ from workbench.finance import financial
 from workbench.parsing import meta
 
 from .page import parse_page
+from .confidence import document_confidence
 
 
 PDF_LOCK = threading.RLock()  # PyMuPDF isn't thread-safe: in-process parsing and page rendering take this lock per page
@@ -60,9 +61,10 @@ def _chunks(n, workers):
     return [(i, min(i + size, n)) for i in range(0, n, size)]
 
 
-def parse_pdf(path, on_page=None, ocr_lang="eng", pool=None, workers=1, shared=None, on_progress=None, overrides=None):
+def parse_pdf(path, on_page=None, ocr_lang="eng", pool=None, workers=1, shared=None, on_progress=None, overrides=None, on_result=None):
     """Parse every page. on_page(done, total) is called a few times a second (it may raise to abort, e.g. on cancel);
-    on_progress(done_pages, active_pages) reports exactly which pages are finished / being worked on.
+    on_progress(done_pages, active_pages) reports exactly which pages are finished / being worked on;
+    on_result(page) receives each finished page dict as soon as it is available (per chunk when parallel).
 
     With a ProcessPoolExecutor `pool` (and enough pages) chunks of pages are parsed in parallel worker processes.
     """
@@ -87,7 +89,10 @@ def parse_pdf(path, on_page=None, ocr_lang="eng", pool=None, workers=1, shared=N
                 finished, _ = wait(pending, timeout=0.4, return_when=FIRST_COMPLETED)
                 for f in finished:
                     a, b = pending.pop(f)
-                    pages += f.result()
+                    res = f.result()
+                    pages += res
+                    for pg in (on_result and sorted(res, key=lambda x: x["page"])) or []:
+                        on_result(pg)
                     done_pages += b - a
                 dn = [i + 1 for i in range(min(n, MAX_TRACK)) if shared["done"][i]] if shared is not None else []
                 act = sorted(x for x in shared["cur"] if x) if shared is not None else []
@@ -108,9 +113,12 @@ def parse_pdf(path, on_page=None, ocr_lang="eng", pool=None, workers=1, shared=N
                 p = parse_page(doc[i], ocr_lang=ocr_lang, override=(overrides or {}).get(i + 1))
             p["page"] = i + 1
             pages.append(p)
+            if on_result:
+                on_result(p)
             if on_page:
                 on_page(i + 1, n)
     stats = {"pages": n}
+    stats["confidence"], stats["low_pages"] = document_confidence(pages)
     for kind in ("table", "image", "text"):
         stats[kind + "s"] = sum(b["type"] == kind for p in pages for b in p["blocks"])
     info = meta.extract(native, pages, os.path.getsize(path))

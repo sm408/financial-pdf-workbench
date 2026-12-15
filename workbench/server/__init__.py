@@ -37,9 +37,12 @@ from .documents import (  # noqa: F401
 )
 from .activity import (  # noqa: F401
     _queue_rows,
+    clear_logs,
+    log_stats,
     logs,
     queue_state,
 )
+from .review import review  # noqa: F401
 from .pages import (  # noqa: F401
     index,
     tinkerer_page,

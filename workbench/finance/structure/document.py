@@ -50,6 +50,7 @@ def build(result, entity=None, check=True, corrections=None, geometry=False):
             t = build_table(b, ctx)
             t["basis"] = next((n for n, rx in concepts.BASIS if n != "consolidated" and re.search(rx, t["title"], re.I)), None) or ("parent" if parent_note else None)
             t["page"] = p["page"]
+            t["parse_confidence"] = b.get("conf")      # how much to trust the *parsing* of this table (0-1); see parsing/pdf_parser/confidence.py
             t["crops"] = [{"page": p["page"], "bbox": [round(v, 1) for v in b["bbox"]], "w": p["width"], "h": p["height"]}]      # where it is on the page: the PDF crop view
             t["note"] = tracker.for_table(p["page"])
             tables.append(t)

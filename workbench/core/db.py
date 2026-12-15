@@ -62,9 +62,18 @@ def ex(sql, args=()):
         return cur.lastrowid
 
 
-def log(msg, level="info", kind="log", doc=None, ws=None):
-    """Append an entry to the activity log."""
-    ex("INSERT INTO logs(ts,kind,level,doc,ws,msg) VALUES(?,?,?,?,?,?)", (time.time(), kind, level, doc, ws, msg))
+def log(msg, level="info", kind="log", doc=None, ws=None, page=None, stage=None):
+    """Append an entry to the activity log. `page`/`stage` (processing, ocr, text, image, table, parsed, ...) make it filterable."""
+    ex("INSERT INTO logs(ts,kind,level,doc,ws,msg,page,stage) VALUES(?,?,?,?,?,?,?,?)", (time.time(), kind, level, doc, ws, msg, page, stage))
+
+
+def log_many(rows):
+    """Append many log entries in one transaction. Each row: (msg, level, doc, ws, page, stage)."""
+    now = time.time()
+    with _lock:
+        _conn.executemany("INSERT INTO logs(ts,kind,level,doc,ws,msg,page,stage) VALUES(?,'log',?,?,?,?,?,?)",
+                          [(now, lv, doc, ws, msg, pg, st) for msg, lv, doc, ws, pg, st in rows])
+        _conn.commit()
 
 
 def init():
@@ -73,6 +82,14 @@ def init():
         _conn.executescript(SCHEMA)
         _conn.commit()
     cols = {r["name"] for r in q("PRAGMA table_info(documents)")}
+    lcols = {r["name"] for r in q("PRAGMA table_info(logs)")}
+    for col, typ in (("page", "INTEGER"), ("stage", "TEXT")):
+        if col not in lcols:
+            ex(f"ALTER TABLE logs ADD COLUMN {col} {typ}")
+    ex("CREATE INDEX IF NOT EXISTS logs_ts ON logs(ts)")
+    ex("CREATE INDEX IF NOT EXISTS logs_doc ON logs(doc)")
+    if "confidence" not in cols:
+        ex("ALTER TABLE documents ADD COLUMN confidence REAL")
     if "ocr_lang" not in cols:
         ex("ALTER TABLE documents ADD COLUMN ocr_lang TEXT DEFAULT 'eng'")
     for col, typ in (("entity_src", "TEXT"), ("entity", "TEXT"), ("fiscal_year", "INTEGER"), ("period_end", "TEXT"), ("report_type", "TEXT")):

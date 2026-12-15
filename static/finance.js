@@ -7,7 +7,7 @@ const Finance = (() => {
   const MARKS = { BS: "Final balance sheet", IS: "Final income statement", CI: "Final comprehensive income", CF: "Final cash flow statement", EQ: "Final equity statement", note: "Supporting note", ignore: "Ignored" };
   const MARK_HELP = { BS: "Use this as THE balance sheet", IS: "Use this as THE income statement", CI: "Use this as THE comprehensive income statement", CF: "Use this as THE cash flow statement", EQ: "Use this as THE statement of changes in equity",
                       note: "Never a main statement; can support statement lines", ignore: "Skip it everywhere: not a statement, not a breakdown source" };
-  function fresh(id) { return { id, find: "", view: { ...VIEW_DEF, ...store.get("finView", {}) }, back: [], fold: {}, crop: store.get("finCrop", false), cropI: 0, cropZ: 100, cropW: store.get("finCropW", 0), doc: null, sel: null, stmt: "all", q: "", mode: "table", collapsed: new Set(), supOpen: new Set(), supNew: new Set(), pick: new Set(), edit: false, concepts: null, root: null }; }
+  function fresh(id) { return { id, find: "", view: { ...VIEW_DEF, ...store.get("finView", {}) }, back: [], fold: {}, crop: store.get("finCrop", false), cropI: 0, cropZ: 100, cropW: store.get("finCropW", 0), doc: null, sel: null, stmt: "all", q: "", sort: store.get("finSort", "doc"), mode: "table", collapsed: new Set(), supOpen: new Set(), supNew: new Set(), pick: new Set(), edit: false, concepts: null, root: null }; }
   const STMT = { all: "All", balance_sheet: "Balance sheet", income_statement: "Income stmt", cash_flow: "Cash flow", equity_statement: "Equity", comprehensive_income: "Comp. income", table: "Notes & other" };
   const STATEMENTS = ["balance_sheet", "income_statement", "comprehensive_income", "cash_flow", "equity_statement", "table"];
   const fmt = (v, c) => {
@@ -61,13 +61,16 @@ const Finance = (() => {
     draw();
   }
 
-  const tables = () => F.doc.tables.filter(t => (F.stmt === "all" || t.statement === F.stmt) && (!F.q || (t.table_id + " " + t.title + " " + t.rows.slice(0, 6).map(r => r.label).join(" ")).toLowerCase().includes(F.q.toLowerCase())));
+  const SORTS = { doc: ["Document order", null], conf: ["Lowest parse confidence", (a, b) => (a.parse_confidence ?? 2) - (b.parse_confidence ?? 2)], quality: ["Lowest check score", (a, b) => (a.quality?.score ?? 2) - (b.quality?.score ?? 2)] };
+  const sorted = l => { const f = SORTS[F.sort]?.[1]; return f ? [...l].sort(f) : l; };
+  const tables = () => sorted(F.doc.tables.filter(t => (F.stmt === "all" || t.statement === F.stmt) && (!F.q || (t.table_id + " " + t.title + " " + t.rows.slice(0, 6).map(r => r.label).join(" ")).toLowerCase().includes(F.q.toLowerCase()))));
   function draw() {
     const D = F.doc.document, S_ = F.doc.summary, ck = S_.checks || { pass: 0, fail: 0 };
     F.root.innerHTML = `<div class="fin">
       
       <div class="fin-main"><aside class="fin-list"><div class="fin-bar"><button class="chip entchip" data-fa="entity" title="Which company this filing belongs to (click to change). Filings of one company are merged across years in Entities.">${icon("layers")}${esc(D.entity.key)}${D.entity.name ? " · " + esc(D.entity.name) : ""} ✎</button>        <span class="chip ${ck.fail ? "warn" : "okc"}">${icon(ck.fail ? "alert" : "check")}${ck.pass} checks passed${ck.fail ? ` · ${ck.fail} flagged` : ""}</span> ${D.corrections ? `<span class="chip edc">${icon("pencil")}${D.corrections} edit${D.corrections === 1 ? "" : "s"}</span>` : ""}<span class="grow"></span> </div><div class="fin-filters">${Object.entries(STMT).map(([k, n]) => `<button class="btn sm ${F.stmt === k ? "on" : ""}" data-fs="${k}">${n}</button>`).join("")}</div>
-        <div class="search" style="margin:8px 0"><span class="ic muted">${icon("search")}</span><input id="fq" placeholder="Filter tables" value="${esc(F.q)}"></div><div id="fpick" class="fpick" hidden></div><div id="flist"></div></aside>
+        <div class="search" style="margin:8px 0"><span class="ic muted">${icon("search")}</span><input id="fq" placeholder="Filter tables" value="${esc(F.q)}"></div>
+        <select id="fsort" class="fsort" title="Sort the table list — put the least certain tables first to fix them">${Object.entries(SORTS).map(([k, [n]]) => `<option value="${k}" ${F.sort === k ? "selected" : ""}>Sort: ${n}</option>`).join("")}</select><div id="fpick" class="fpick" hidden></div><div id="flist"></div></aside>
         <section class="fin-body" id="fbody"></section></div></div>`;
     drawList(); drawBody();
   }
@@ -79,7 +82,7 @@ const Finance = (() => {
   function drawList() {
     const l = tables();
     drawPick();
-    $("#flist").innerHTML = l.length ? l.map(t => `<div class="fitem ${t.table_id === F.sel ? "sel" : ""}" data-ft="${esc(t.table_id)}"><input type="checkbox" class="fsel" data-fsel="${esc(t.table_id)}" ${F.pick.has(t.table_id) ? "checked" : ""} title="Select to merge tables"><div class="fid">${esc(t.table_id.split(".").slice(1).join(".") || t.table_id)} ${t.edited ? `<span class="edd" title="Edited">●</span>` : ""}${t.mark ? `<span class="mk" title="${esc(MARKS[t.mark] || "")} (your choice)">★</span>` : ""}${badge(t)}</div>
+    $("#flist").innerHTML = l.length ? l.map(t => `<div class="fitem ${t.table_id === F.sel ? "sel" : ""}" data-ft="${esc(t.table_id)}"><input type="checkbox" class="fsel" data-fsel="${esc(t.table_id)}" ${F.pick.has(t.table_id) ? "checked" : ""} title="Select to merge tables"><div class="fid">${esc(t.table_id.split(".").slice(1).join(".") || t.table_id)} ${t.edited ? `<span class="edd" title="Edited">●</span>` : ""}${t.mark ? `<span class="mk" title="${esc(MARKS[t.mark] || "")} (your choice)">★</span>` : ""}${badge(t)}${cfChip(t.parse_confidence)}</div>
       <div class="sub">${esc(t.title || (t.rows.find(r => r.label)?.label ?? ""))} · ${pg(t)} · ${t.rows.length} rows</div></div>`).join("") : `<div class="empty-s" style="padding:12px">No tables match.</div>`;
   }
   function drawBody() {
@@ -206,6 +209,7 @@ const Finance = (() => {
     }).join("");
   }
   function onChange(e) {
+    if (e.target.id === "fsort") { F.sort = e.target.value; store.set("finSort", F.sort); drawList(); return; }
     const sw = e.target.closest?.("[data-sw]"); if (!sw || !sw.value) return;
     apply([{ op: "set_supporting", table: cur().table_id, row_key: sw.dataset.sw, source: sw.value }]);
   }

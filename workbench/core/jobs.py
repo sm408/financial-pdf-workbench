@@ -12,6 +12,7 @@ from workbench.core import db
 from workbench.parsing import pdf_tools as pdftools
 import pymupdf as fitz
 from workbench.parsing.pdf_parser import PDF_LOCK, parse_page, parse_pdf
+from workbench.parsing.pdf_parser.confidence import LOW, document_confidence, ensure
 
 Q = queue.Queue()
 WORKERS = int(os.environ.get("PARSE_WORKERS") or max(1, min(4, (os.cpu_count() or 2) - 2)))
@@ -90,9 +91,13 @@ def reparse_pages(doc_id, pages):
     s = res["stats"]
     for kind in ("table", "image", "text"):
         s[kind + "s"] = sum(b["type"] == kind for p in res["pages"] for b in p["blocks"])
+    ensure(res)
+    s["confidence"], s["low_pages"] = document_confidence(res["pages"])
     with open(path, "w", encoding="utf-8") as f:
         json.dump(res, f)
-    db.ex("UPDATE documents SET tables=?, images=?, texts=? WHERE id=?", (s["tables"], s["images"], s["texts"], doc_id))
+    db.ex("UPDATE documents SET tables=?, images=?, texts=?, confidence=? WHERE id=?", (s["tables"], s["images"], s["texts"], s["confidence"], doc_id))
+    for n in sorted(set(pages)):
+        db.log_many(_page_lines(rows[0]["filename"], res["pages"][n - 1], doc_id, rows[0]["ws"]))
     try:
         from workbench.api import entities as entities_api
         entities_api.index_document(doc_id, res)
@@ -142,25 +147,32 @@ def _run(doc_id):
         if done == 1 or done == total or done % 10 == 0:
             db.log(f"{name}: page {done}/{total}", "debug", "log", doc_id, d["ws"])
 
+    seen_active = set()
+
     def on_progress(done, active):
         PROGRESS[doc_id] = {"done": _ranges(done), "active": list(active)}
+        new = sorted(p for p in active if p not in seen_active)
+        if new:   # one 'processing' line per page, the first time a worker picks it up
+            seen_active.update(new)
+            db.log_many([(f"{name} p{p}: processing page", "debug", doc_id, d["ws"], p, "processing") for p in new])
+
+    def on_result(pg):
+        db.log_many(_page_lines(name, pg, doc_id, d["ws"]))
 
     t0 = time.time()
     try:
         path, lang = os.path.join(db.FILES, doc_id + ".pdf"), d.get("ocr_lang") or "eng"
         try:
             ovs = overrides_for(doc_id)
-            res = parse_pdf(path, on_page=on_page, ocr_lang=lang, pool=pool(), workers=WORKERS, shared=SHARED, on_progress=on_progress, overrides=ovs)
+            res = parse_pdf(path, on_page=on_page, ocr_lang=lang, pool=pool(), workers=WORKERS, shared=SHARED, on_progress=on_progress, overrides=ovs, on_result=on_result)
         except BrokenProcessPool as e:  # a worker died (e.g. out of memory): rebuild the pool and finish in-process
             import traceback
             kill_pool()
             db.log(f"{name}: worker process crashed ({e!r}; cause: {e.__cause__!r}) — retrying single-process", "warn", "log", doc_id, d["ws"])
             db.log(traceback.format_exc()[-600:], "debug", "log", doc_id, d["ws"])
-            res = parse_pdf(path, on_page=on_page, ocr_lang=lang, overrides=overrides_for(doc_id))
+            seen_active.clear()
+            res = parse_pdf(path, on_page=on_page, ocr_lang=lang, overrides=overrides_for(doc_id), on_result=on_result)
         res.update(id=doc_id, filename=d["filename"])
-        for p in res["pages"]:
-            for n in p["notes"]:
-                db.log(f"{name} p{p['page']}: {n}", "warn", "log", doc_id, d["ws"])
         with open(os.path.join(db.RESULTS, doc_id + ".json"), "w", encoding="utf-8") as f:
             json.dump(res, f)
         s = res["stats"]
@@ -169,8 +181,12 @@ def _run(doc_id):
             entities_api.index_document(doc_id, res)
         except Exception as e:  # indexing must never fail a parse
             db.log(f"{name}: could not index entity ({e})", "warn", "log", doc_id, d["ws"])
-        db.ex("UPDATE documents SET status='done', pages=?, done_pages=?, tables=?, images=?, texts=?, finished=? WHERE id=?",
-              (s["pages"], s["pages"], s["tables"], s["images"], s["texts"], time.time(), doc_id))
+        db.ex("UPDATE documents SET status='done', pages=?, done_pages=?, tables=?, images=?, texts=?, confidence=?, finished=? WHERE id=?",
+              (s["pages"], s["pages"], s["tables"], s["images"], s["texts"], s.get("confidence"), time.time(), doc_id))
+        if s.get("confidence") is not None:
+            low = s.get("low_pages") or []
+            db.log(f"{name}: overall confidence {s['confidence'] * 100:.0f}%" + (f"; review pages {', '.join(map(str, low[:20]))}{' …' if len(low) > 20 else ''}" if low else ""),
+                   "warn" if low else "info", "log", doc_id, d["ws"], stage="parsed")
         db.log(f"Parsed {name} in {time.time() - t0:.1f}s ({s['pages'] / max(time.time() - t0, 0.01):.1f} pages/s"
                f"{f', {WORKERS} workers' if s['pages'] >= 8 and WORKERS > 1 else ''}): {s['pages']} pages, {s['tables']} tables, "
                f"{s['images']} images, {s['texts']} text blocks", "info", "event", doc_id, d["ws"])
@@ -186,6 +202,56 @@ def _run(doc_id):
         PROGRESS.pop(doc_id, None)
 
 
+def _page_lines(name, pg, doc_id, ws):
+    """Per-page log rows (msg, level, doc, ws, page, stage): what was detected on the page and how sure we are."""
+    n, out = pg["page"], []
+    add = lambda msg, stage, lv="info": out.append((f"{name} p{n}: {msg}", lv, doc_id, ws, n, stage))
+    for note in pg.get("notes", []):
+        add(note, "ocr", "warn" if "failed" in note else "info")
+    bl = pg["blocks"]
+    text = [b for b in bl if b["type"] == "text"]
+    if text:
+        heads = sum(b.get("label") == "heading" for b in text)
+        hf = sum(b.get("label") == "header_footer" for b in text)
+        add(f"text detected: {len(text)} blocks ({heads} headings, {hf} header/footer), {sum(len(b['text']) for b in text)} characters", "text")
+    else:
+        add("no text detected", "text", "warn" if pg.get("ocr") else "debug")
+    imgs = [b for b in bl if b["type"] == "image"]
+    if imgs:
+        add(f"image detected: {len(imgs)}", "image")
+    for i, b in enumerate((b for b in bl if b["type"] == "table"), 1):
+        c = b.get("conf")
+        why = f" — {'; '.join(b['conf_why'])}" if b.get("conf_why") else ""
+        add(f"table {i} detected: {len(b['rows'])} rows × {len(b['header'])} cols, {b.get('detection', '?')}"
+            + (f", confidence {c * 100:.0f}%" if c is not None else "") + why, "table", "warn" if c is not None and c < LOW else "info")
+    c = pg.get("conf")
+    add(f"parsed" + (f" — confidence {c * 100:.0f}%" if c is not None else "") + (" (low: review this page)" if c is not None and c < LOW else ""),
+        "parsed", "warn" if c is not None and c < LOW else "info")
+    return out
+
+
+def _backfill_confidence():
+    """Score documents parsed before confidence existed (runs once in the background at startup)."""
+    from workbench.parsing.pdf_parser.confidence import VERSION
+    if db.q("SELECT value FROM settings WHERE key='conf_version'") == [{"value": str(VERSION)}]:
+        return   # already scored with the current formula
+    for r in db.q("SELECT id FROM documents WHERE status='done'"):
+        try:
+            path = os.path.join(db.RESULTS, r["id"] + ".json")
+            with open(path, encoding="utf-8") as f:
+                res = json.load(f)
+            if any(p.get("conf_v") != VERSION for p in res["pages"]):   # persist the scores so served results always carry them
+                ensure(res)
+                res["stats"]["confidence"], res["stats"]["low_pages"] = document_confidence(res["pages"])
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(res, f)
+            conf, _ = document_confidence(res["pages"])
+            db.ex("UPDATE documents SET confidence=? WHERE id=?", (conf, r["id"]))
+        except Exception:
+            pass
+    db.ex("INSERT OR REPLACE INTO settings(key,value) VALUES('conf_version',?)", (str(VERSION),))
+
+
 def _worker():
     while True:
         doc_id = Q.get()
@@ -199,6 +265,7 @@ def start():
     # anything that was mid-parse when the server stopped goes back in the queue
     """Start the parse worker; re-queues documents interrupted by a restart."""
     db.ex("UPDATE documents SET status='queued', done_pages=0 WHERE status='parsing'")
+    threading.Thread(target=_backfill_confidence, daemon=True).start()
     for r in db.q("SELECT id FROM documents WHERE status='queued' ORDER BY created"):
         enqueue(r["id"])
     threading.Thread(target=_worker, daemon=True, name="parse-worker").start()

@@ -13,6 +13,7 @@ from workbench.core import db
 from workbench.exports import finance_xlsx as export_finance
 from workbench.core import search
 from workbench.finance import structure
+from workbench.parsing.pdf_parser import confidence
 
 router = APIRouter(prefix="/api")
 OPS = {"set_value", "set_label", "set_row", "delete_row", "add_row", "set_column", "set_table", "delete_table",
@@ -30,7 +31,7 @@ def _result(doc_id):
     with open(path, encoding="utf-8") as f:
         result = json.load(f)
     result.setdefault("filename", rows[0]["filename"])
-    return result
+    return confidence.ensure(result)
 
 
 def corrections_for(doc_id):

@@ -19,7 +19,11 @@ Base URL `http://localhost:8765`. JSON everywhere; errors are `{"detail": "..."}
 | POST | `/api/docs/{id}/cancel` | kills the pool immediately |
 | DELETE | `/api/docs/{id}` | delete document, files and index rows |
 | PATCH | `/api/docs/{id}/entity` | `{entity}` assign a company (kept on re-parse) |
-| GET | `/api/queue`, `/api/logs?after=` | queue state, event/log history |
+| GET | `/api/queue` | queue state with live per-page progress |
+| GET | `/api/logs` | log entries; filters `level`, `stage` (processing/ocr/text/image/table/parsed), `doc`, `page`, `q` (text search), `days` (0 = all), `after` (id, for tailing), `limit` |
+| GET | `/api/logs/stats` | count, estimated size, time span and per-level / per-stage counts for the same filters |
+| POST | `/api/logs/clear` | `{older_than_days?, keep_mb?, include_history?}` delete old entries and/or trim to a size budget (History events are kept unless `include_history`) |
+| GET | `/api/docs/{id}/review` | every scored region: filters `q`, `kind`, `band` (low/mid/high), `min_conf`, `max_conf`; `sort` (conf/page/kind), `desc`; plus per-page scores |
 | GET | `/api/docs/{id}/export.xlsx` | tables as printed, one sheet per table |
 
 ## Structured finance

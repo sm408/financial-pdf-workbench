@@ -39,7 +39,7 @@ PDF ──► workbench/parsing/pdf_parser/ ──► data/results/<id>.json   (
 
 `data/files/<id>.pdf` source · `data/results/<id>.json` parse result · `data/versions/` PDF versions (Tinkerer) · `data/cache/` page images, SEC caches · `data/app.db`.
 
-SQLite tables: `workspaces`, `documents`, `versions`, `corrections`, `entity_alias`, `settings`, `catalog`, `ingest_jobs`, `logs`, and the search index `fin_tables`, `fin_rows`, `fin_fts`.
+SQLite tables: `workspaces`, `documents`, `versions`, `corrections`, `entity_alias`, `settings`, `catalog`, `ingest_jobs`, `logs` (with `page`/`stage` columns), and the search index `fin_tables`, `fin_rows`, `fin_fts`.
 
 ## Processes and threads
 

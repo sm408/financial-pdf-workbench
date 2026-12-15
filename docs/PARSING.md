@@ -32,6 +32,12 @@
 * **Basis**: `consolidated` (default) or `parent` — from the table title, or from the report section ("50. FINANCIAL INFORMATION OF THE PARENT …") until the next numbered section. Parent statements get ids like `ENTITY.CF.parent`.
 * **Stray statements** are demoted to ordinary tables: statement-titled tables without figure columns, or second hits of the same statement whose title is not a statement title (notes such as "activities that do not affect cash flows").
 
+## Confidence
+
+`parsing/pdf_parser/confidence.py` scores each region 0–1 (`conf`, with reasons in `conf_why`), each page (`conf`, `ocr`) and the document (`stats.confidence`, `stats.low_pages`).
+Native text = 0.99; OCR text = language-likeness × 0.92; tables = 0.30 row regularity + 0.25 readable figures + 0.25 non-junk cells + 0.20 complete header, ×0.9 for borderless tables and ×0.9 on OCR pages.
+Images are unscored. Scores never change the data. Finance tables carry the score as `parse_confidence`. Bump `VERSION` when the formula changes: stored results are re-scored once at startup.
+
 ## Known limits
 
 Merged cells are flattened; scanned ruled grids drawn as raster images are not detected as grids (aligned text is); notes-to-accounts tables are text-heavy and parsed generically; equity tables with less than three heading groups are kept as plain tables.

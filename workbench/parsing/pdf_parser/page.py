@@ -11,6 +11,7 @@ from workbench.parsing import meta
 from .cells import TESSDATA, _inside, _with_header
 from .rows import _find_tables
 from .manual_layout import apply_override
+from .confidence import annotate_page
 
 
 def ocr_languages():
@@ -43,7 +44,7 @@ def parse_page(page, ocr=True, scanned=False, ocr_lang="eng", override=None):
                 blk["bbox"] = [round(x0 * sx, 1), round(y0 * sy, 1), round(x1 * sx, 1), round(y1 * sy, 1)]
             res.update(width=page.rect.width, height=page.rect.height)
             res["notes"].append(f"scanned page: OCR applied ({ocr_lang})")
-            return res
+            return annotate_page(res)
         except Exception as e:  # tesseract missing etc.
             notes.append(f"OCR failed ({ocr_lang}): {e}")
     textpage = None
@@ -101,4 +102,5 @@ def parse_page(page, ocr=True, scanned=False, ocr_lang="eng", override=None):
     for i, b in enumerate(blocks):
         b["id"] = i
         b["bbox"] = [round(v, 1) for v in b["bbox"]]
-    return {"width": pw, "height": ph, "blocks": blocks, "notes": notes}
+    out = {"width": pw, "height": ph, "blocks": blocks, "notes": notes}
+    return out if scanned else annotate_page(out)   # a scanned page is scored by its caller, once the OCR note is attached

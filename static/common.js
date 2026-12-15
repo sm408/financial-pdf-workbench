@@ -45,6 +45,9 @@ function modal({ title, text = "", input = null, ok = "OK", danger = false }) {
   });
 }
 const ago = t => { const s = Math.max(0, Date.now() / 1000 - t); return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 86400 ? Math.floor(s / 3600) + " h ago" : new Date(t * 1000).toLocaleDateString(); };
+/* Parse confidence (0-1): <60% low (review first), <80% mid. Mirrors parsing/pdf_parser/confidence.py. */
+const cfBand = c => c == null ? "none" : c < 0.6 ? "low" : c < 0.8 ? "mid" : "high";
+const cfChip = (c, why) => c == null ? "" : `<span class="cf ${cfBand(c)}" title="Parse confidence ${Math.round(c * 100)}%${why && why.length ? " — " + esc(why.join("; ")) : ""}">${Math.round(c * 100)}%</span>`;
 const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour12: false });
 const dur = s => s < 60 ? Math.round(s) + "s" : Math.floor(s / 60) + "m " + String(Math.round(s % 60)).padStart(2, "0") + "s";
 const fpath = d => (d.folder ? d.folder + "/" : "") + d.filename;

@@ -6,7 +6,7 @@
 bash scripts/restart_server.sh        # stops the old process, starts uvicorn on :8765 without auto-reload (reload hangs on Windows)
 ```
 
-Logs: `logs/server.log` (written by the script) and the **Logs** tab in the UI (same events). Data lives in `data/` (back it up as a whole).
+Logs: `logs/server.log` (written by the script) and the **Logs** tab in the UI (per-page parse events, filterable, with size statistics and *Clear…* by age or size; stored in the `logs` table). Data lives in `data/` (back it up as a whole).
 
 ## Settings and environment
 
@@ -35,6 +35,7 @@ Most test files call the running server (start it first). Run them from the proj
 | `tests/api/test_finance_api.py` | finance.json, standard ids, validation, corrections, Excel, undo |
 | `tests/api/test_consolidation.py` | multi-year master tables, restatements (synthetic Acme) |
 | `tests/unit/test_ingest_unit.py` | classification, SEC contact rule |
+| `tests/unit/test_logs.py` | log filters, statistics, clearing (in-memory DB) and confidence scoring |
 | `tests/api/test_insights.py` | search, dashboard, XBRL (offline fixture), second opinion |
 | `tests/api/test_tools_api.py`, `tests/api/test_tinkerer_api.py`, `tests/unit/test_pdftools.py` | PDF tools |
 | `tests/ui/ui_edit_test.py`, `tests/ui/ui_overview_test.py` | browser flows (Playwright) |
