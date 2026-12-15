@@ -3,6 +3,8 @@
 import re
 import pymupdf
 
+from workbench.finance.i18n import numeric_text
+
 from .cells import _inside, _merge_wrapped_labels
 from .rows import _phrases, _row_styles, _visual_lines
 
@@ -103,7 +105,7 @@ def _manual_table(page, bbox, cols, rows_y):
     if len(rows) < 2 or len(cb) < 3:
         return None
     styles = _row_styles(page, _Box(bbox), 0, cb[1], rects)
-    isfig = lambda c: bool(re.fullmatch(r"[\s(\-–$€£]*\d[\d.,]*\s*[)%]?", c)) and not re.fullmatch(r"(19|20)\d{2}", c.strip())
+    isfig = lambda c: bool(re.fullmatch(r"[\s(\-–$€£]*\d[\d.,]*\s*[)%]?", numeric_text(c))) and not re.fullmatch(r"(19|20)\d{2}", c.strip())
     k = next((i for i, r in enumerate(rows) if sum(isfig(c) for c in r[1:]) >= 2), 0)
     if k > 1:                                     # several header lines: fold them into one header row, column by column
         head = [" ".join(r[j] for r in rows[:k] if r[j]).strip() for j in range(len(rows[0]))]

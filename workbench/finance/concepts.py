@@ -4,6 +4,9 @@ match(label, statement, path) -> concept id or None.  Labels are normalised (low
 Languages: English, Indonesian (bilingual Indonesian/English reports are common), German, French, Spanish, Chinese.
 """
 import re
+import unicodedata
+
+from workbench.finance import i18n
 
 STATEMENT_CODE = {"balance_sheet": "BS", "income_statement": "IS", "comprehensive_income": "CI", "cash_flow": "CF", "equity_statement": "EQ"}
 BASIS = [("consolidated", r"consolidated|konsolidasi|konzern|consolid|合并"), ("parent", r"of the parent|parent (company|entity)( only)?|entitas induk|induk perusahaan|separate"),
@@ -91,6 +94,7 @@ _C = [
     ("IncomeTaxPaid", "CF", r"^(payments? of|cash paid for) (corporate )?income tax|^income taxes? paid|^pembayaran pajak penghasilan|^gezahlte steuern"),
     ("ProceedsFromAssetSales", "CF", r"^proceeds from (the )?(sale|disposal) of|^hasil (dari )?penjualan aset|^hasil dari pelepasan"),
 ]
+_C += i18n.CONCEPTS
 _RX = [(c, st, re.compile(rx, re.I)) for c, st, rx in _C]
 TOTAL_CONCEPTS = {"TotalAssets", "TotalLiabilities", "TotalEquity", "TotalLiabilitiesAndEquity", "TotalCurrentAssets", "TotalCurrentLiabilities", "GrossProfit",
                   "OperatingIncome", "NetIncome", "IncomeBeforeTax", "NetCashOperating", "NetCashInvesting", "NetCashFinancing", "NetChangeInCash", "TotalOperatingExpenses",
@@ -99,9 +103,9 @@ TOTAL_CONCEPTS = {"TotalAssets", "TotalLiabilities", "TotalEquity", "TotalLiabil
 
 def norm(label):
     """Lower-case, drop footnote marks '(1)', '*', punctuation noise; keep letters, digits, CJK, apostrophes."""
-    s = re.sub(r"\(\s*\d+\s*\)|\[\d+\]|[*†‡]", " ", label or "")
+    s = re.sub(r"\(\s*\d+\s*\)|\[\d+\]|[*†‡]", " ", unicodedata.normalize("NFKC", i18n.strip_note_marks(label or "")))
     s = re.sub(r"\s*[/|]\s*", " / ", s).lower()
-    s = re.sub(r"[^\w\s.,'’()\-一-鿿/]", " ", s)
+    s = re.sub(r"[^\w\s.,'’()\-一-鿿\u0e00-\u0e7f\u0600-\u06ff/]", " ", s)
     return re.sub(r"\s+", " ", s).strip(" .,:;-")
 
 

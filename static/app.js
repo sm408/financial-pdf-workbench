@@ -272,7 +272,7 @@ function renderMeta(m, R) {
 
 /* workbench */
 const blkKind = b => b.type === "text" ? b.label : b.type;
-const isNum = s => /^[\s(\-–$€£₹]*[\d.,]+[)%]?\s*[A-Za-z]{0,3}$|^[—–-]$/.test(s);
+const isNum = s => /^[\s(（\-–−△▲$€£₹]*[\d.,]+[)%]?\s*[A-Za-z]{0,3}$|^[—–-]$/.test(s);
 const csvCell = c => /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
 const BLK = {};
 function go(page) {

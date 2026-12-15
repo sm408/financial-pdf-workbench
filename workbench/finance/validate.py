@@ -8,6 +8,8 @@ Rules (across tables):  net_income_matches_cash_flow, cash_end_covers_balance_sh
 import re
 from collections import defaultdict
 
+from workbench.finance import i18n
+
 
 def _close(a, b, rel=0.005, ab=1.0):
     return abs(a - b) <= max(ab, rel * max(abs(a), abs(b)))
@@ -70,6 +72,11 @@ def _sum_checks(t):
             under = [q for q in rows[:i] if q["path"][:len(parent)] == parent and q["kind"] == "line" and k in q["values"]]   # every line below, any depth
             everything = sum(q["values"][k] for q in under)
             ok = _close(v, a) or _close(v, run + pend) or (bool(subs) and _close(v, nested)) or (len(under) >= 2 and _close(v, everything))
+            top = min(q["level"] for q in lines)
+            outer = [q for q in lines if q["level"] == top]      # without "of which" lines: indented under a line that already includes them
+            ok = ok or (2 <= len(outer) < len(lines) and _close(v, sum(col(q) for q in outer)))
+            if not ok and run and re.search(r"(?:合計|合计|합계|총계)\s*$", r["label"] or ""):
+                ok = _close(v, pend)                             # その他の包括利益累計額合計: a second total covers only the lines since the previous one
             out.append(_chk("components_sum_to_total", ok, t, "error", r, k, expected=round(a, 4), actual=v,
                             detail=f"{len(lines)} lines under {' > '.join(parent) or 'the table'}"))
     return out
@@ -156,12 +163,14 @@ def _cash_flow_checks(t):
         for k, v in chg["values"].items():
             if all(k in n["values"] for n in nets):
                 exp = sum(n["values"][k] for n in nets)
-                out.append(_chk("cash_flow_net_change", _close(v, exp), t, "error", chg, k, expected=round(exp, 4), actual=v, detail="operating + investing + financing = net change in cash"))
+                fxr = next((r for r in t["rows"] if r is not chg and k in r["values"] and re.search(i18n.FX_LABEL, r["label"], re.I)), None)
+                ok = _close(v, exp) or (fxr is not None and _close(v, exp + fxr["values"][k]))     # many GAAPs count the exchange effect in the net change
+                out.append(_chk("cash_flow_net_change", ok, t, "error", chg, k, expected=round(exp, 4), actual=v, detail="operating + investing + financing (+ exchange-rate effect) = net change in cash"))
     beg, end = last("CashBeginning"), last("CashEnding")
     if chg and beg and end:
         ids = {chg["row_id"], beg["row_id"], end["row_id"]}
         fx = next((r for r in t["rows"] if r["kind"] != "section" and r["row_id"] not in ids and r["values"] and not r["concept"]
-                   and re.search(r"exchange rate|kurs|currency|wechselkurs|effect of", r["label"] + " " + (r.get("label_alt") or ""), re.I)), None)
+                   and re.search(i18n.FX_LABEL, r["label"] + " " + (r.get("label_alt") or ""), re.I)), None)
         for k, v in end["values"].items():
             if k in beg["values"] and k in chg["values"]:
                 base = beg["values"][k] + chg["values"][k]

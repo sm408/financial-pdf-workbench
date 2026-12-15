@@ -3,6 +3,8 @@
 import re
 from collections import Counter
 
+from workbench.finance import i18n
+
 
 # ----------------------------------------------------------------------------- currencies & scale
 ISO = ["USD", "EUR", "GBP", "INR", "JPY", "CNY", "RMB", "CHF", "CAD", "AUD", "SGD", "HKD", "KRW", "BRL", "MXN", "SEK", "NOK", "DKK",
@@ -36,7 +38,7 @@ def detect_currencies(text):
     for code in ISO:
         for m in re.finditer(rf"\b{code}\b", text):
             add("CNY" if code == "RMB" else code, m)
-    for pat, code in SYMBOLS + WORDS:
+    for pat, code in SYMBOLS + WORDS + i18n.CURRENCY_WORDS:
         for m in re.finditer(pat, text, re.I if pat[0].isalpha() or pat.startswith("(?") else 0):
             add(code, m)
     dollars = len(re.findall(r"(?<![A-Za-z$])\$\s?\(?\d", text))
@@ -86,6 +88,8 @@ def detect_scale(text):
             key = DE_FR_ES.get(key, key if key in MULT else DE_FR_ES.get(key + "s", key))
             if key in MULT:
                 c[key] += 1; ev.setdefault(key, text[max(0, m.start() - 25):m.end() + 25].replace("\n", " "))
+    for key, m in i18n.find_scales(text):
+        c[key] += 1; ev.setdefault(key, m.group(0))
     per_share = bool(re.search(r"except\s+(?:for\s+)?per[\s-]share|per share (?:data|amounts)", text, re.I))
     if not c:
         return {"primary": "units", "multiplier": 1, "basis": "no scale statement found — assuming whole units", "detected": [], "per_share_in_units": per_share}

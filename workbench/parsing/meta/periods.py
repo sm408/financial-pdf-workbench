@@ -3,6 +3,8 @@
 import re
 from collections import Counter
 
+from workbench.finance import i18n
+
 
 # ----------------------------------------------------------------------------- periods
 MONTHS = ("January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|"
@@ -42,6 +44,9 @@ def detect_periods(text, table_years):
     maxy = datetime.date.today().year + 1
     years = sorted({y for y, n in yrs.items() if 1990 <= y <= maxy and n >= 2}, reverse=True)
     primary_end = ends.most_common(1)[0][0] if ends else None
+    stated = i18n.period_end(text)                  # 自 2026年4月1日 至 2026年9月30日
+    if stated and (not primary_end or re.search(r"年|-", primary_end)):
+        primary_end = stated.isoformat()
     py = int(re.search(r"(?:19|20)\d{2}", primary_end).group(0)) if primary_end else (years[0] if years else None)
     if py:
         years = [y for y in years if py - 6 <= y <= py + 1]      # citations and legal references (1997, 2003 …) are not reporting periods

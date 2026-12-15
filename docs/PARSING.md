@@ -65,6 +65,13 @@ rest of the column clearly shows the pattern, and notes how many cells it change
 Measure with `python tools/ocr_eval.py` (renders fixtures at screenshot resolution, OCRs them, scores figure and cell accuracy). Reference on six table fixtures at 90 / 130 dpi:
 figures 85.6 % / 93.9 % before, 96.0 % / 97.1 % now. Environment switches: `OCR_PREP=none`, `OCR_FILL=0`, `OCR_TARGET_PX`.
 
+## Languages
+
+Negative-number notations (`△`, `▲`, full-width brackets and minus, trailing minus), statement titles, unit lines (百万円, млн, triệu đồng, ...), column dates, half-year / quarter
+detection and the total and cash-flow lines the validation checks need live in one module, `workbench/finance/i18n.py`: Japanese, Chinese (simplified and traditional), Korean, German,
+French, Spanish, Portuguese, Italian, Dutch, Russian, Polish, Turkish, Indonesian, Vietnamese, Thai and Arabic, next to English. To add or fix a language, extend that module and add a
+case to `tests/unit/test_multilingual.py`. Japanese is also tested end to end on a real filing; the other languages are tested on titles, units, dates and labels.
+
 ## Confidence
 
 `parsing/pdf_parser/confidence.py` scores each region 0–1 (`conf`, with reasons in `conf_why`), each page (`conf`, `ocr`) and the document (`stats.confidence`, `stats.low_pages`).

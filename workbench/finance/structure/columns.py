@@ -4,6 +4,7 @@ import datetime
 import re
 from workbench.finance import concepts
 from workbench.finance import financial
+from workbench.finance import i18n
 
 
 MONTH = {}
@@ -13,6 +14,8 @@ for _i, _names in enumerate([
         "october oktober octobre octubre okt oct", "november nov novembre noviembre", "december desember dezember décembre diciembre des dec"], 1):
     for _n in _names.split():
         MONTH[_n] = _i
+for _n, _i in i18n.MONTHS.items():
+    MONTH.setdefault(_n, _i)
 YEAR_RX = re.compile(r"(?<!\d)((?:19|20)\d{2})(?!\d)")
 DURATION = [("FY", r"year ended|years ended|fiscal year|twelve months|12 months|annual|tahun yang berakhir|tahun buku|jahr|exercice|ejercicio|年度"),
             ("Q", r"three months|quarter|\bq[1-4]\b|kuartal|triwulan|trimestre"), ("H", r"six months|half[- ]year|semester|halbjahr|6 months"),
@@ -28,6 +31,9 @@ def slug(text, n=40):
 def parse_date(text):
     """First full date in `text` -> datetime.date, understanding English/Indonesian/German/French/Spanish month names."""
     t = text or ""
+    found = i18n.dates_in(t)
+    if found:                              # "自 2026年4月1日 至 2026年9月30日": a range is named by its end
+        return max(found) if re.search(r"至|부터|[~〜～]", t) else found[0]
     m = re.search(r"(\d{4})-(\d{2})-(\d{2})", t)
     if m:
         return _mk(m[1], m[2], m[3])
@@ -124,7 +130,9 @@ def parse_column(header, pieces, statement, fye):
         else:
             col.update(key="attr:" + slug(h or "col"), measure="attr", period=None, period_type=None)
         return col
-    ptype = next((t for t, rx in DURATION if re.search(rx, low)), None)
+    ptype = next((t for t, rx in i18n.DURATION if re.search(rx, low)), None) or next((t for t, rx in DURATION if re.search(rx, low)), None)
+    if statement == "balance_sheet" and i18n.dates_in(h) and not re.search(r"至|부터|[~〜～]", h):
+        ptype = "instant"                  # 前連結会計年度 (2026年3月31日): the year is named, but the column is that day's balance
     if not ptype:
         ptype = "instant" if statement == "balance_sheet" or re.search(r"as of|as at|pada tanggal|per \d|stand", low) else "FY"
     if ptype == "instant":
@@ -134,7 +142,8 @@ def parse_column(header, pieces, statement, fye):
     elif ptype == "Q":
         key = f"Q{(d.month - 1) // 3 + 1}-{d.year}"
     elif ptype == "H":
-        key = f"H{1 if d.month <= 6 else 2}-{d.year}"
+        first_half = d.month <= 6 or re.search(r"中間|期中|半期|반기|中期|上半年|半年度", h)      # an interim period is the first half of the fiscal year
+        key = f"H{1 if first_half else 2}-{d.year}"
     else:
         key = f"9M-{d.year}"
     col.update(key=key, measure="value", period=d.isoformat(), period_type=ptype)

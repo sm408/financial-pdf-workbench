@@ -116,6 +116,7 @@ def _add_missing_words(base, extra):
         base.insert_text((w[0], w[3] - h * 0.18), w[4], fontname="helv", fontsize=fs, render_mode=3)
 
 
+_NON_LATIN = re.compile(r"[\u0400-\u04ff\u0600-\u06ff\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")   # Cyrillic, Arabic, Thai, kana, Han, Hangul
 SPREAD_MIN_WIDTH = 1100        # pt: A3 landscape (1191) / tabloid (1224) double pages; slides and A4 landscape are far narrower
 
 
@@ -241,6 +242,16 @@ def _parse_page(page, ocr=True, scanned=False, ocr_lang="eng", override=None):
         above.sort(key=lambda b: b["bbox"][1])
         rows = _with_header(t)
         meta = financial.enrich(rows, "\n".join(b["text"] for b in above))
+        if not meta.get("title") or not meta.get("units"):
+            # CJK and other non-Latin filings often rule the statement title and the units line into the table's own box
+            top = t["bbox"][1]
+            near = page.get_text("text", clip=pymupdf.Rect(0, max(0, top - 170), pw, top + 45))
+            if _NON_LATIN.search(near):
+                alt = financial.enrich(rows, near)
+                if not meta.get("title") and alt["title"]:
+                    meta.update(title=alt["title"], statement_type=alt["statement_type"])
+                if not meta.get("units") and alt["units"]:
+                    meta.update(units=alt["units"], multiplier=alt["multiplier"], currency=meta.get("currency") or alt["currency"])
         if meta.get("statement_type") == "table" and len(rows) >= 10:
             # a big table far below its statement title ("Statement of Changes in Equity" over sub-tables A. / B.): fall back to the
             # nearest heading in the top third of the page, which is where primary-statement titles are printed

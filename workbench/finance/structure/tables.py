@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 from workbench.finance import concepts
+from workbench.finance import i18n
 from workbench.finance import financial
 
 from .columns import CONT_RX, NOTES_RX, _shared_prefix, clean_pieces, parse_column, slug, table_locale
@@ -204,7 +205,7 @@ def build_table(block, ctx):
         label_alt = (alt[i] if alt else "").strip()
         concept0 = concepts.match(f"{label} / {label_alt}" if label_alt else label, statement, [s[1] for s in stack])
         opening_line = statement in ("cash_flow", "comprehensive_income", "equity_statement") and re.match(r"\s*net (income|loss|earnings)\b", label, re.I)             and not re.search(r"attributable|realized|reclass|included", label, re.I)       # the first line of those statements, not a total
-        is_total = (bool(TOTAL_RX.match(label)) or concept0 in concepts.TOTAL_CONCEPTS) and not opening_line
+        is_total = (bool(TOTAL_RX.match(label)) or bool(i18n.TOTAL_LABEL.search(label)) or concept0 in concepts.TOTAL_CONCEPTS) and not opening_line
         kind = "section" if (label and not has_vals) else "total" if is_total else "line"
         level = levels[i] if have_styles and levels[i] else None
         if level is None:                                      # no layout information: infer from the sections seen so far

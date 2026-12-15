@@ -1,6 +1,8 @@
 """Detect the reporting entity, its identifiers and the document type."""
 
 import re
+
+from workbench.finance.i18n import DOCTYPES as I18N_DOCTYPES
 from collections import Counter
 
 
@@ -94,7 +96,7 @@ DOCTYPES = [(r"FORM\s+10-K\b|\b10-K\b", "Form 10-K (US annual report)"), (r"FORM
 
 def detect_doctype(head):
     """Detect the document type (10-K, annual report, ...) from the first page."""
-    for pat, name in DOCTYPES:
+    for pat, name in I18N_DOCTYPES + DOCTYPES:      # half-year first: 半年度报告 contains 年度报告
         if re.search(pat, head, re.I):
             return name
     return None

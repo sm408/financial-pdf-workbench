@@ -2,6 +2,7 @@
 
 import re
 from workbench.finance import concepts
+from workbench.finance import i18n
 
 
 STATEMENT_WORDS = re.compile(r"statements?\b|laporan|bilanz|balance sheet|financial position|posisi keuangan", re.I)
@@ -11,7 +12,8 @@ _NOUN = (r"balance sheets?|statements? of (?:consolidated )?(?:financial (?:posi
          r"changes in|stockholders|shareholders|equity|redeemable|net assets)|income statements?|cash flows? statements?|profit and loss|"
          r"laporan (?:posisi keuangan|laba|arus kas|perubahan ekuitas|penghasilan komprehensif)|\w*bilanz|gewinn- und verlustrechnung|kapitalflussrechnung|"
          r"compte de r[ée]sultat|tableau des flux|bilan\b|financial (?:position|condition)|资产负债表|利润表|损益表|现金流量表|所有者权益变动表|股东权益变动表|综合收益表")
-STRONG_TITLE = re.compile(r"^\W*(?:\S+\s+){0,7}?\S*?(?:" + _NOUN + ")", re.I)
+STRONG_TITLE = re.compile(r"^\W*(?:\S+\s+){0,7}?\S*?(?:" + _NOUN + "|" + i18n.TITLE_NOUNS + ")", re.I)
+WEAK_TITLE_CJK = re.compile(r"関係|参考|注記|セグメント|経営指標|附注|附註|注释|註釋|주석|부문")
 WEAK_TITLE = re.compile(r"\b(?:were|was|are|is|as follows|following|included in|in the (?:consolidated|accompanying)|summary|selected|highlights?|supplemental|"
                         r"reconciliation|quarterly|segments?|pro ?forma|analysis|discussion|components of|details?|schedules?|information|key)\b", re.I)
 
@@ -21,7 +23,7 @@ def _stmt_score(t, near=0.0):
     totals, standard line items, a statement printed over several pages, and sitting among the other statements."""
     title = (t.get("title") or "").strip()
     nv = sum(1 for r in t["rows"] if r["values"])
-    weak = bool(WEAK_TITLE.search(title))
+    weak = bool(WEAK_TITLE.search(title) or WEAK_TITLE_CJK.search(title))
     strong = bool(STRONG_TITLE.match(title)) and not weak and len(title) <= 140
     cov = sum(1 for r in t["rows"] if r.get("concept")) / max(1, len(t["rows"]))
     s = min(nv, 60) / 60 * 3 + (0.7 if any(r["kind"] == "total" for r in t["rows"]) else 0) + min(cov, 0.5) * 3 + (1.0 if len(t.get("pages") or []) > 1 else 0)

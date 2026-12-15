@@ -4,6 +4,8 @@ import os
 import re
 import pymupdf
 
+from workbench.finance.i18n import numeric_text, strip_note_marks
+
 
 TESSDATA = os.environ.get("TESSDATA_PREFIX") or r"C:\Program Files\Tesseract-OCR\tessdata"
 NUM = re.compile(r"^[\s(\-–$€£₹]*[\d.,]+[)%]?\s*(?:[A-Za-z]{0,3})?$")
@@ -23,7 +25,7 @@ def _strip_leaders(text):
 
 
 def _clean_table(rows, return_keep=False):
-    rows = [[_strip_leaders((c or "").replace("\n", " ").strip()) for c in r] for r in rows]
+    rows = [[_strip_leaders(strip_note_marks((c or "").replace("\n", " ").strip())) for c in r] for r in rows]
     alive = [i for i, r in enumerate(rows) if any(r)]
     rows = [rows[i] for i in alive]
     if not rows:
@@ -48,7 +50,7 @@ def _clean_table(rows, return_keep=False):
     return (out, alive, keep) if return_keep else out
 
 
-_FIGURE = re.compile(r"^[(+\-\u2212]?\d[\d,. ]*[)%x*]*$")
+_FIGURE = re.compile(r"^[(（+\-\u2212\uff0d△▲]?\s?\d[\d,.， ]*[)）%x*]*$")
 
 
 def _merge_split_columns(rows, hpaths=None):
@@ -230,7 +232,7 @@ def _figure_share(rows):
 
 def _numeric_ratio(rows):
     cells = [c for r in rows[1:] for c in r[1:] if c]
-    return sum(bool(NUM.match(c)) for c in cells) / len(cells) if cells else 0
+    return sum(bool(NUM.match(numeric_text(c))) for c in cells) / len(cells) if cells else 0
 
 
 def _extract(page, t):
@@ -257,7 +259,8 @@ DATEISH = re.compile(r"^(?:\d{1,2}[./-]){1,2}(?:19|20)\d{2}$|^(?:19|20)\d{2}年(
 
 
 def _isval(t):
-    return bool(DATEISH.match(t)) or bool(re.fullmatch(r"[)%]+", t)) or (bool(VAL.match(t)) and bool(re.search(r"[\d—–-]", t)))
+    n = numeric_text(t)          # △4,960 and （4,960） are figures too
+    return bool(DATEISH.match(t)) or bool(re.fullmatch(r"[)%]+", n)) or (bool(VAL.match(n)) and bool(re.search(r"[\d—–―-]", n)))
 
 
 def _with_header(t):

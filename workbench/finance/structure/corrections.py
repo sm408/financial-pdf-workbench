@@ -18,6 +18,9 @@ def _continues(a, b):
     if a["statement"] == "balance_sheet":                       # untitled follow-on page: only while the balance sheet is still open
         got = {r["concept"] for r in a["rows"]}
         return "columns" if "TotalLiabilitiesAndEquity" not in got else None     # a guess: same number of columns, statement still open
+    if a["statement"] == "cash_flow":                           # likewise until the closing cash balance has been printed
+        got = {r["concept"] for r in a["rows"]}
+        return "columns" if "NetCashOperating" in got and "CashEnding" not in got else None
     return None
 
 

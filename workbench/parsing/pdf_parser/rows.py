@@ -364,7 +364,7 @@ def _numeric_layout(page, t):
     for ws in rbs:
         label_words, vals, texts = [], [], []
         for w in ws:
-            if w[4] in CUR or _LEADER_WORD.fullmatch(w[4]):          # currency symbols and dot leaders are not content
+            if w[4] in CUR or _LEADER_WORD.fullmatch(w[4]) or re.fullmatch(r"※\d{0,2}", w[4]):   # currency symbols, dot leaders and ※3 marks are not content
                 continue
             if (w[0] + w[2]) / 2 < limit or (not text_mode and not _isval(w[4])):
                 label_words.append(w)
