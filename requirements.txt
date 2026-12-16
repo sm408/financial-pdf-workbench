@@ -4,3 +4,5 @@ python-multipart
 pymupdf
 pydantic
 openpyxl
+pillow
+numpy
