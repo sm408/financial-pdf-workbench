@@ -48,6 +48,8 @@ def _amount(core, eu):
         thou = "." if dec == "," else ","
         return float(core.replace(thou, "").replace(dec, "."))
     if "," in core:
+        if re.fullmatch(r"\d{1,2}(,\d{2})+,\d{3}", core):          # Indian grouping: 17,37,000 / 2,03,06,000
+            return float(core.replace(",", ""))
         if eu:
             return float(core.replace(",", "."))
         return float(core.replace(",", "")) if re.fullmatch(r"\d{1,3}(,\d{3})+", core) else float(core.replace(",", "."))

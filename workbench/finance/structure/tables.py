@@ -6,7 +6,7 @@ from workbench.finance import concepts
 from workbench.finance import i18n
 from workbench.finance import financial
 
-from .columns import CONT_RX, NOTES_RX, _shared_prefix, clean_pieces, parse_column, slug, table_locale
+from .columns import CONT_RX, NOTES_RX, _shared_prefix, clean_pieces, parse_column, slug, table_locale, YEAR_RX, parse_date
 
 
 # ---------------------------------------------------------------------------------------------------- rows
@@ -128,6 +128,70 @@ def _merge_wrapped(body, alt, styles):
     return out, (oa if alt else None), os_
 
 
+def _header_is_data(hdr, paths, eu):
+    """True when the "header" is really the first row of figures (no header was detected on the page)."""
+    cells = [c.strip() for c in hdr[1:] if c and c.strip()]
+    if not cells or any(YEAR_RX.search(c) or parse_date(c) for c in cells) or any(YEAR_RX.search(p) for hp in paths for p in (hp or [])):
+        return False
+    figures = [c for c in cells if financial.to_number(c, eu) is not None]
+    return len(figures) * 2 >= len(cells) and any(re.search(r"\d{1,3}(?:[,.\s]\d{3})+|\d{4,}", c) for c in figures)
+
+
+def expose_figure_columns(t):
+    """Turn columns of figures whose heading names no period (segments, categories, "Other revenue") into value columns.
+
+    A heading without a date is parsed as an attribute column, which suits notes and descriptions but would hide a whole table of
+    numbers. This runs once statements have been identified, so these columns never make a table look like a statement or continue one.
+    """
+    unkeyed = t.pop("_unkeyed", [])
+    eu = t.get("locale") == "eu"
+    taken, shown = {c["key"] for c in t["columns"]}, set()
+    for c in unkeyed:
+        j = c["_j"]
+        cells = [(r, (r.get("_cells") or {}).get(j, "")) for r in t["rows"]]
+        filled = [x.strip() for _, x in cells if x and x.strip() and x.strip() not in financial.DASHES]
+        figures = [x for x in filled if financial.to_number(x, eu) is not None]
+        if not figures or len(figures) * 2 < len(filled) or all(re.fullmatch(r"(?:19|20)\d{2}", x) for x in figures):
+            continue                                     # text, or a column of years ("End of concession"): leave it as an attribute
+        head = [p for p in c["header"] if p and p.strip() and financial.to_number(p, eu) is None]
+        label = " ".join(head) or f"Column {j + 1}"
+        key, n = f"col:{label}", 2
+        while key in taken:
+            key, n = f"col:{label}#{n}", n + 1
+        taken.add(key)
+        pct = sum("%" in x for x in figures) * 2 > len(figures)
+        t["columns"].append({"header": head or [label], "label": label, "key": key, "measure": "pct" if pct else "value",
+                             "period": None, "period_type": None, "_j": j})
+        for r, cell in cells:
+            v = financial.to_number(cell, eu) if cell else None
+            if v is not None:
+                r["values"][key] = v
+            elif cell and cell.strip() and cell.strip() not in financial.DASHES:
+                r.setdefault("text", {})[key] = cell
+        shown.add(j)
+    t["columns"].sort(key=lambda c: c.get("_j", 1 << 30))          # back into printed order
+    for c in t["columns"]:
+        c.pop("_j", None)
+    left = [c for c in unkeyed if c["_j"] not in shown]
+    for r in t["rows"]:
+        cells = r.pop("_cells", None)
+        if not cells or not shown:
+            continue
+        notes = (r.get("attrs") or {}).get("notes")
+        attrs = {} if notes is None else {"notes": notes}
+        for c in left:
+            cell = cells.get(c["_j"])
+            if cell:
+                k = re.sub(r"#\d+$", "", c["key"].split(":", 1)[1])
+                attrs[k] = f"{attrs[k]}, {cell}" if k in attrs and cell not in attrs[k] else cell
+        if attrs:
+            r["attrs"] = attrs
+        else:
+            r.pop("attrs", None)
+    if shown:
+        t["attributes"] = sorted({re.sub(r"#\d+$", "", c["key"]) for c in left} | {a for a in t.get("attributes", []) if a == "attr:notes"})
+
+
 def build_table(block, ctx):
     """Structure one parsed table block: columns, rows, levels, subtotals, concepts."""
     rows, meta_t = block["rows"], block.get("meta") or {}
@@ -137,6 +201,9 @@ def build_table(block, ctx):
     styles = (block.get("styles") or [])[1:]
     eu = table_locale(rows, ctx["lang"])
     paths = block.get("header_paths") or []
+    if statement != "equity_statement" and _header_is_data(hdr, paths, eu):
+        body, styles = rows, list(block.get("styles") or [])
+        hdr, paths = [""] * len(hdr), []
     cols, used = [], Counter()
     body0 = body
     if statement == "equity_statement":           # wide equity tables print their column headings as label-less rows above the data
@@ -166,6 +233,7 @@ def build_table(block, ctx):
         pcs = clean_pieces(paths[j]) if j < len(paths) and paths[j] else None
         h = " ".join(pcs) if pcs else ("" if (j < len(paths) and paths[j]) else hdr[j])
         c = parse_column(h or hdr[j], pcs, statement, ctx["fye"])
+        c["_j"] = j - 1
         used[c["key"]] += 1
         if used[c["key"]] > 1:
             c["key"] += f"#{used[c['key']]}"
@@ -174,7 +242,8 @@ def build_table(block, ctx):
     for j, c in enumerate(cols):                   # a column of short note references (2g, 44b, 27) is the Notes column whatever its header says
         if c["measure"] == "attr" and c["key"] != "attr:notes":
             cells = [r[j + 1] for r in body if j + 1 < len(r) and r[j + 1]]
-            if len(cells) >= 2 and all(len(x) <= 14 and re.fullmatch(r"\d{1,3}[a-z]?(?:\s*[,;]\s*\d{0,3}[a-z]?)*", x.strip(), re.I) for x in cells):
+            grouped = sum(bool(re.fullmatch(r"\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}", x.strip())) for x in cells)     # "4,951" and "17,37,000" also fit the reference pattern, but are figures
+            if len(cells) >= 2 and grouped * 3 < len(cells) and all(len(x) <= 14 and re.fullmatch(r"\d{1,3}[a-z]?(?:\s*[,;]\s*\d{0,3}[a-z]?)*", x.strip(), re.I) for x in cells):
                 c.update(key="attr:notes", header=["Notes"], label="Notes")
     alt, alt_hdr = None, ""   # a trailing text column without a period is the second-language label (bilingual statements print both)
     last_h = cols[-1]["label"] if cols else ""
@@ -223,6 +292,8 @@ def build_table(block, ctx):
         attrs = {}
         for c, v, cell in zip(cols, nums, r[1:]):
             if c["measure"] == "attr":
+                if cell and c["key"] != "attr:notes":
+                    row.setdefault("_cells", {})[c["_j"]] = cell
                 if cell:
                     k_ = re.sub(r"#\d+$", "", c["key"].split(":", 1)[1])
                     attrs[k_] = f"{attrs[k_]}, {cell}" if k_ in attrs and cell not in attrs[k_] else cell
@@ -244,6 +315,7 @@ def build_table(block, ctx):
     primary = bool(title)            # only a table whose own title names a statement gets the standard BS/IS/CF/EQ/CI id
     return {"statement": statement if primary else "table", "statement_hint": statement, "title": title, "units": meta_t.get("units"), "multiplier": meta_t.get("multiplier", 1),
             "currency": meta_t.get("currency") or ctx["currency"], "locale": "eu" if eu else "us",
+            "_unkeyed": [c for c in cols if c["measure"] == "attr" and c["key"] != "attr:notes"],
             "periods": _periods(value_cols), "columns": value_cols, "attributes": sorted({re.sub(r"#\d+$", "", c["key"]) for c in cols if c["measure"] == "attr"}), "rows": out_rows, "continued": cont}
 
 

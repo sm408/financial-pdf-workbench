@@ -58,6 +58,8 @@ def merge_tables(items):
             used.add(id(m))
             prev = m
             for c in t["columns"]:
+                if c["key"].startswith("col:"):
+                    continue                          # figures under a non-period heading have no place on a timeline
                 if c["measure"] != "value":
                     continue
                 periods.setdefault(c["key"], {"key": c["key"], "end": c["period"], "type": c["period_type"], "filings": []})

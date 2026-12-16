@@ -39,6 +39,7 @@ Most test files call the running server (start it first). Run them from the proj
 | `python tools/ocr_eval.py` | OCR accuracy on screenshot-resolution renders of the table fixtures (figures and all cells) |
 | `tests/unit/test_scan_layout.py` | Quick-scan upload conversion, layout guesses (no word cut by a column line), OCR + drawn areas |
 | `tests/unit/test_multilingual.py` | negatives, titles, units, dates and line items in 17 languages; a Japanese half-year report end to end (about 15 s) |
+| `tests/unit/test_table_values.py` | tables whose column headings carry no date still show their figures; note-reference columns stay out; Indian digit grouping (about 4 s) |
 | `tests/unit/test_table_cleaning.py` | table clean-up helpers (merged columns, wrapped labels, bands) |
 | `python tools/impact.py --run` | only the tests a change can affect, chosen from the graphify code graph |
 | `tests/unit/test_logs.py` | log filters, statistics, clearing (in-memory DB) and confidence scoring |

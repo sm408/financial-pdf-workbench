@@ -7,6 +7,7 @@ from workbench.finance import concepts
 
 from .columns import parse_date, slug
 from .tables import build_table
+from .tables import expose_figure_columns
 from .selection import demote_strays
 from .corrections import _append, _continues, apply_corrections
 
@@ -76,6 +77,7 @@ def build(result, entity=None, check=True, corrections=None, geometry=False):
     for t in tables:
         for flag in ("_primary", "_forced", "_latent"):
             t.pop(flag, None)
+        expose_figure_columns(t)
     doc = {"file": result.get("filename"), "entity": {"key": ekey, "name": (meta.get("entity") or {}).get("name"), "identifiers": meta.get("identifiers") or {}},
            "fiscal_year": per.get("fiscal_year"), "period_end": fye.isoformat() if fye else None, "currency": cur.get("reporting"),
            "scale": (meta.get("scale") or {}).get("primary"), "language": lang, "country": (meta.get("country") or {}).get("name")}
@@ -85,6 +87,12 @@ def build(result, entity=None, check=True, corrections=None, geometry=False):
            "summary": {"tables": len(tables), "statements": dict(Counter(t["statement"] for t in tables))}}
     if corrections:
         apply_corrections(out, corrections)
+    aside = []                  # note linking and the accounting checks reason over periods: figures under other headings sit them out
+    for t in out["tables"]:
+        for r in t["rows"]:
+            extra = {k: r["values"].pop(k) for k in [k for k in r["values"] if k.startswith("col:")]}
+            if extra:
+                aside.append((r, extra))
     breakdown.link(out, corrections)                              # supporting note tables folded under main-statement lines
     if not geometry:                                              # finance.json carries no coordinates; /table-crops asks for them
         for t in out["tables"]:
@@ -92,6 +100,8 @@ def build(result, entity=None, check=True, corrections=None, geometry=False):
     if check:
         from workbench.finance import validate
         validate.validate(out)
+    for r, extra in aside:
+        r["values"].update(extra)
     return out
 
 

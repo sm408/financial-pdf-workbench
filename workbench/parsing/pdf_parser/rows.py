@@ -223,6 +223,33 @@ def _grid_header(page, t):
     return b[3], out
 
 
+def _text_header_row(page, t, limit):
+    """The first ruled row as (bottom_y, [(x0, x1, text)]) when it is plainly a header: text over two or more figure columns, no digits.
+
+    Without this, a header with no years in it is read as part of the first line of figures. Only fires when the figures start
+    directly underneath: a row of years or sub-headings below it belongs to the header, and the normal header logic reads those.
+    """
+    cells = [c for c in t.rows[0].cells if c]
+    b = t.rows[0].bbox
+    if t.row_count < 3 or b[3] - b[1] > 90 or len(cells) < 3:
+        return None
+    nxt = t.rows[1].bbox
+    below = " ".join(w[4] for w in page.get_text("words", clip=pymupdf.Rect(limit, nxt[1] + 0.5, t.bbox[2], nxt[3] - 0.5)))
+    if not re.search(r"\d{1,3}(?:[,，]\s?\d{3})+", below) or re.search(r"(?<![\d,.])(?:19|20)\d{2}(?![\d,.])", below):
+        return None
+    out = []
+    for c in cells:
+        ws = [w for w in page.get_text("words", clip=pymupdf.Rect(c)) if c[0] <= (w[0] + w[2]) / 2 <= c[2] and c[1] <= (w[1] + w[3]) / 2 <= c[3]]
+        ws.sort(key=lambda w: (round(w[1] / 6), w[0]))
+        text = " ".join(w[4] for w in ws)
+        if re.search(r"\d", text):
+            return None
+        out.append((c[0], c[2], text))
+    if sum(1 for a, z, text in out if text and (a + z) / 2 >= limit) < 2:
+        return None
+    return b[3], out
+
+
 def _h_rules(page, x0, x1, y0, y1):
     """y positions of horizontal rules (solid or dotted) spanning most of the table width."""
     cover = {}
@@ -317,6 +344,9 @@ def _numeric_layout(page, t):
     if 0 < lead < len(rbs) - 2:
         rbs, rects = rbs[lead:], rects[lead:]
     gh = _grid_header(page, t) if _label_spans(t, limit) else None
+    plain = None
+    if not gh and _band_bottom(page, t) is None:
+        gh = plain = _text_header_row(page, t, limit)
     if gh:                                                  # take the header band out of the body rows
         keep = [i for i, ws in enumerate(rbs)]
         rbs = [[w for w in ws if (w[1] + w[3]) / 2 >= gh[0]] for ws in rbs]
@@ -440,11 +470,12 @@ def _numeric_layout(page, t):
             if len(kept) < len(rows):
                 rows, rects = [rows[i] for i in kept], rects[:n_hdr] + [rects[n_hdr + i] for i in kept]
     header = None
-    if gh and seg:
+    if gh and (seg or plain):
         def hdr_for(a, b):
             best = max(gh[1], key=lambda c: min(b, c[1]) - max(a, c[0]))
             return best[2] if min(b, best[1]) - max(a, best[0]) > 0 else ""
-        header = [hdr_for(*seg[0][seg[1]])] + [hdr_for(*ext[j]) for j in order]
+        lab = hdr_for(*seg[0][seg[1]]) if seg else " ".join(text for a, z, text in gh[1] if text and z <= min(ext[j][0] for j in order) + 2)
+        header = [lab] + [hdr_for(*ext[j]) for j in order]
     return {"rows": rows, "header": header, "ext": [ext[j] for j in order], "hdr_limit": hdr_limit, "text_mode": text_mode, "body_top": body_top,
             "styles": _row_styles(page, t, n_hdr, limit, rects)}
 
